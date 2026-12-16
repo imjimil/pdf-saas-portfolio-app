@@ -16,4 +16,10 @@ describe('naming', () => {
     expect(uniqueName('../etc/pa\u0000ss', 'txt', new Set())).toBe('.._etc_pass.txt');
     expect(uniqueName('', 'txt', new Set())).toBe('file.txt');
   });
+
+  it('keeps engine folders but never lets a path climb out of the zip', () => {
+    expect(dedupe(['trip.md', 'trip_files/media/a.png'])).toEqual(['trip.md', 'trip_files/media/a.png']);
+    expect(dedupe(['../../etc/x.png', '/abs/y.png', 'a\\b.png', 'dir//z.png'])).toEqual(['etc/x.png', 'abs/y.png', 'a_b.png', 'dir/z.png']);
+    expect(dedupe(['f/a.png', 'f/a.png'])).toEqual(['f/a.png', 'f/a (2).png']);
+  });
 });

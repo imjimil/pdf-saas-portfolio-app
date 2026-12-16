@@ -28,7 +28,8 @@ const note = (from: string, to: string) =>
 
 export const pairs: Pair[] = [
   ...TABLE_IN.flatMap((from) =>
-    TABLE_OUT.filter((to) => to !== from && !(TREE.has(from) && TREE.has(to))).map((to) => ({
+    // html → md belongs to the docs engine, which converts the whole page, not just its tables.
+    TABLE_OUT.filter((to) => to !== from && !(TREE.has(from) && TREE.has(to)) && !(from === 'html' && to === 'md')).map((to) => ({
       from, to, engine: 'data' as const, maxMB: 100, popular: POPULAR.has(`${from}>${to}`), options: optionsFor(from, to), note: note(from, to),
     })),
   ),

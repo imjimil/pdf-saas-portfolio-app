@@ -1,12 +1,14 @@
-import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
+// The legacy build polyfills newer JS (e.g. Map.getOrInsertComputed) that older Safari and Chrome lack.
+import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { ConvertError } from '../../convert/errors';
 
 let setup: Promise<void> | undefined;
-const asset = (p: string) => new URL(`/pdfjs/${p}/`, self.location.origin).href;
+// Outside a browser (unit tests) there is no origin to fetch cmaps and fonts from; pdf.js then falls back.
+const asset = (p: string) => (globalThis.location ? new URL(`/pdfjs/${p}/`, globalThis.location.origin).href : undefined);
 
 /** pdf.js runs in this (already off-main-thread) worker via its fake-worker mode. */
 export async function openPdfJs(bytes: ArrayBuffer, password?: string): Promise<PDFDocumentProxy> {
-  setup ??= import('pdfjs-dist/build/pdf.worker.min.mjs').then((w) => void ((globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = w));
+  setup ??= import('pdfjs-dist/legacy/build/pdf.worker.min.mjs').then((w) => void ((globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = w));
   await setup;
   try {
     return await getDocument({

@@ -41,3 +41,10 @@ export async function openOptions(page: Page) {
   await expect(page.getByRole('dialog', { name: 'Options' })).toBeVisible();
   return async () => page.getByRole('button', { name: 'Close' }).click();
 }
+
+/** Clicks a target chip, opening "All formats" first when it isn't among the top picks. */
+export async function pickTarget(page: Page, ext: string) {
+  const chip = page.getByRole('button', { name: new RegExp(`^\\.${ext}\\b`) });
+  if (!(await chip.first().isVisible())) await page.getByRole('button', { name: /^all formats/i }).click();
+  await chip.first().click();
+}
