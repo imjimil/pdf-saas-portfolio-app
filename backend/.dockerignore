@@ -1,9 +1,0 @@
-node_modules
-dist
-uploads
-storage
-.env
-.env.*
-*.log
-.git
-.DS_Store
