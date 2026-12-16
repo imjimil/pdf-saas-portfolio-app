@@ -7,10 +7,26 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "allowSyntheticDefaultImports": true,
-    "types": ["node"],
+    "types": [
+      "node",
+      "vite/client"
+    ],
     "noEmit": false,
     "emitDeclarationOnly": true,
-    "outDir": "node_modules/.tmp"
+    "outDir": "node_modules/.tmp",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable",
+      "WebWorker"
+    ],
+    "jsx": "react-jsx",
+    "strict": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "vercel.json", "tests"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "vercel.json"
+  ]
 }
