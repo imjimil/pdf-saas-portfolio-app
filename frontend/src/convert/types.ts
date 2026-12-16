@@ -23,6 +23,8 @@ export interface Pair {
   maxMB: number;
   /** Convert from → via (its own pair) then via → to. */
   via?: string;
+  /** All files go to the engine in one job (e.g. many photos → one PDF). */
+  batch?: boolean;
 }
 
 export interface Action {
@@ -31,6 +33,8 @@ export interface Action {
   summary: string;
   engine: 'pdf';
   multiple?: boolean;
+  /** Works on exactly one file at a time. */
+  single?: boolean;
   options?: OptionField[];
   maxMB: number;
 }

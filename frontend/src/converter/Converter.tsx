@@ -16,6 +16,7 @@ import { FileList } from './FileList';
 import { TargetPicker } from './TargetPicker';
 import { OptionsForm, withDefaults } from './OptionsForm';
 import { Results } from './Results';
+import { PageGrid } from './PageGrid';
 import { initialState, reducer, type Group } from './state';
 import { dedupe } from './naming';
 import { zipAll } from './zip';
@@ -97,7 +98,7 @@ export function Converter({ initialTarget, initialAction }: { initialTarget?: st
   const todo = groups.filter((g) => resolve(g));
   const units = todo.reduce((n, g) => {
     const r = resolve(g)!;
-    return n + (r.kind === 'action' && r.action.multiple ? 1 : g.files.length);
+    return n + ((r.kind === 'action' && r.action.multiple) || (r.kind === 'pair' && r.pair.batch) ? 1 : g.files.length);
   }, 0);
   const fileCount = todo.reduce((n, g) => n + g.files.length, 0);
   const progress = units ? Object.values(state.progress).reduce((a, b) => a + b, 0) / units : 0;
@@ -120,6 +121,9 @@ export function Converter({ initialTarget, initialAction }: { initialTarget?: st
             const key = `${g.from}:${i}`;
             out.push(...(await runJob('pdf', { kind: 'action', action: r.action.id, files: await Promise.all(batch.map(toInput)), options: opts }, (v, label) => dispatch({ type: 'progress', key, value: v, label }), ac.signal)));
           }
+        } else if (r.pair.batch) {
+          const key = `${g.from}:0`;
+          out.push(...(await convertPair(r.pair, await Promise.all(g.files.map(toInput)), opts, (v, l) => dispatch({ type: 'progress', key, value: v, label: l }), ac.signal)));
         } else {
           for (const [i, f] of g.files.entries()) {
             const key = `${g.from}:${i}`;
@@ -152,6 +156,8 @@ export function Converter({ initialTarget, initialAction }: { initialTarget?: st
   const toExt = firstTarget?.startsWith('action:') ? '.pdf' : firstTarget && dotExt(firstTarget);
   const fromExt = groups.length ? groups.map((g) => (g.from === 'unknown' ? '?' : dotExt(g.from))).slice(0, 2).join(' ') : undefined;
   const untargeted = groups.filter((g) => g.from !== 'unknown' && !g.target);
+  const tooMany = todo.filter((g) => { const r = resolve(g); return r?.kind === 'action' && r.action.single && g.files.length > 1; });
+  const onLayout = (from: string) => (layout: unknown) => dispatch({ type: 'setOption', from, key: 'layout', value: layout });
 
   const optionsBody = withOptions.map((g) => (
     <div key={g.from} className="flex flex-col gap-3">
@@ -174,7 +180,7 @@ export function Converter({ initialTarget, initialAction }: { initialTarget?: st
           </Button>
         )}
         {stage === 'ready' && (
-          <Button size="lg" className="flex-1" disabled={!fileCount} onClick={convert}>
+          <Button size="lg" className="flex-1" disabled={!fileCount || tooMany.length > 0} onClick={convert}>
             {fileCount > 1 ? `Convert ${fileCount} files` : 'Convert'}
           </Button>
         )}
@@ -225,6 +231,12 @@ export function Converter({ initialTarget, initialAction }: { initialTarget?: st
         ) : (
           stage !== 'done' && <TargetPicker group={g} onPick={(target) => dispatch({ type: 'setTarget', from: g.from, target })} />
         )}
+        {g.target === 'action:organize' && stage === 'ready' &&
+          (g.files.length > 1 ? (
+            <p className="text-ink-soft">Organize works on one PDF at a time. Remove the others, or pick a different action.</p>
+          ) : (
+            <PageGrid file={g.files[0]} password={g.options.password as string | undefined} onChange={onLayout(g.from)} />
+          ))}
         {err && err.code !== 'cancelled' && (
           <div role="alert" className="rounded-chip border border-ember/40 p-4 text-ember">
             <p className="font-semibold">{err.code === 'unknown' ? messageFor('unknown') : err.message}</p>

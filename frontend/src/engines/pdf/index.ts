@@ -1,0 +1,109 @@
+import { ConvertError } from '../../convert/errors';
+import type { InputFile, Job, Options, OutputFile, Progress } from '../../convert/types';
+import { compress, imagesToPdf, merge, openPdf, organize, pageNumbers, parseRanges, protect, saveBytes, split, watermark, type PageSpec } from './ops';
+import { extractText, openPdfJs, reencodeJpeg, renderPage } from './render';
+
+const PDF = 'application/pdf';
+const base = (n: string) => n.replace(/\.[^.]+$/, '') || 'document';
+const buf = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
+const pdfOut = async (name: string, bytes: Uint8Array | Promise<Uint8Array>): Promise<OutputFile> => ({ name, mime: PDF, bytes: buf(await bytes) });
+const pw = (o: Options) => (o.password as string) || undefined;
+
+async function toImages(f: InputFile, to: 'jpg' | 'png', o: Options, progress: Progress): Promise<OutputFile[]> {
+  const doc = await openPdfJs(f.bytes, pw(o));
+  const wanted = o.pages ? parseRanges(String(o.pages), doc.numPages).flat() : [...Array(doc.numPages).keys()];
+  const scale = Number(o.dpi ?? 150) / 72;
+  const pad = String(doc.numPages).length;
+  const out: OutputFile[] = [];
+  for (const [i, idx] of wanted.entries()) {
+    const type = to === 'jpg' ? 'image/jpeg' : 'image/png';
+    const blob = await renderPage(doc, idx + 1, scale, type, Number(o.quality ?? 85) / 100);
+    const suffix = wanted.length > 1 || doc.numPages > 1 ? `-page-${String(idx + 1).padStart(pad, '0')}` : '';
+    out.push({ name: `${base(f.name)}${suffix}.${to}`, mime: type, bytes: await blob.arrayBuffer() });
+    progress((i + 1) / wanted.length, `Page ${i + 1} of ${wanted.length}`);
+  }
+  await doc.loadingTask.destroy();
+  return out;
+}
+
+async function convert(job: Extract<Job, { kind: 'convert' }>, progress: Progress): Promise<OutputFile[]> {
+  const { from, to, files, options: o } = job;
+  if (from === 'pdf' && (to === 'jpg' || to === 'png')) return (await Promise.all(files.map((f) => toImages(f, to, o, progress)))).flat();
+  if (from === 'pdf' && to === 'txt') {
+    return Promise.all(files.map(async (f) => {
+      const doc = await openPdfJs(f.bytes, pw(o));
+      const text = await extractText(doc, progress);
+      await doc.loadingTask.destroy();
+      return { name: `${base(f.name)}.txt`, mime: 'text/plain', bytes: buf(new TextEncoder().encode(text)) };
+    }));
+  }
+  if ((from === 'jpg' || from === 'png') && to === 'pdf') {
+    const layout = { pageSize: (o.pageSize ?? 'a4') as 'a4', margin: Number(o.margin ?? 24) };
+    const imgs = files.map((f) => ({ bytes: new Uint8Array(f.bytes), type: from as 'jpg' | 'png' }));
+    if (o.combine !== false) return [await pdfOut(`${base(files[0].name)}${files.length > 1 ? ` + ${files.length - 1} more` : ''}.pdf`, saveBytes(await imagesToPdf(imgs, layout)))];
+    return Promise.all(imgs.map(async (img, i) => pdfOut(`${base(files[i].name)}.pdf`, saveBytes(await imagesToPdf([img], layout)))));
+  }
+  throw new ConvertError('unsupported');
+}
+
+async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress): Promise<OutputFile[]> {
+  const { files, options: o } = job;
+  const name = base(files[0].name);
+
+  if (job.action === 'thumbnails') {
+    const doc = await openPdfJs(files[0].bytes, pw(o));
+    const out: OutputFile[] = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const scale = Number(o.maxPx ?? 180) / Math.max(page.view[2], page.view[3]);
+      out.push({ name: `${n}.jpg`, mime: 'image/jpeg', bytes: await (await renderPage(doc, n, scale, 'image/jpeg', 0.7)).arrayBuffer() });
+      progress(n / doc.numPages);
+    }
+    await doc.loadingTask.destroy();
+    return out;
+  }
+
+  if (job.action === 'merge') {
+    const docs = [];
+    for (const [i, f] of files.entries()) {
+      docs.push(await openPdf(f.bytes, pw(o)));
+      progress((i + 1) / (files.length + 1));
+    }
+    return [await pdfOut(`${name} (merged).pdf`, saveBytes(await merge(docs)))];
+  }
+
+  const doc = await openPdf(files[0].bytes, pw(o));
+  switch (job.action) {
+    case 'split': {
+      const parts = await split(doc, o.mode === 'every-page' ? 'every-page' : 'ranges', String(o.ranges ?? ''));
+      const ranges = o.mode === 'every-page' ? null : String(o.ranges).split(',').map((s) => s.trim().replace(/\s+/g, ''));
+      return Promise.all(parts.map((p, i) => pdfOut(`${name} (${ranges ? `pages ${ranges[i]}` : `page ${i + 1}`}).pdf`, saveBytes(p))));
+    }
+    case 'organize': {
+      const layout = (o.layout as PageSpec[] | undefined) ?? doc.getPageIndices().map((index) => ({ index, rotate: 0 }));
+      return [await pdfOut(`${name}.pdf`, saveBytes(await organize(doc, layout)))];
+    }
+    case 'compress':
+      await compress(doc, (o.level ?? 'balanced') as 'balanced', reencodeJpeg);
+      return [await pdfOut(`${name} (compressed).pdf`, saveBytes(doc))];
+    case 'protect':
+      return [await pdfOut(`${name} (protected).pdf`, protect(doc, String(o.newPassword ?? ''), { printing: o.printing !== false, copying: !!o.copying, editing: !!o.editing }))];
+    case 'unlock':
+      if (!pw(o)) throw new ConvertError('password-required');
+      return [await pdfOut(`${name} (unlocked).pdf`, saveBytes(doc))];
+    case 'watermark':
+      await watermark(doc, String(o.text ?? ''), { opacity: Number(o.opacity ?? 25), position: (o.position ?? 'diagonal') as 'diagonal' });
+      return [await pdfOut(`${name} (watermarked).pdf`, saveBytes(doc))];
+    case 'page-numbers': {
+      const startAt = Number.parseInt(String(o.startAt ?? '1'), 10);
+      if (!Number.isFinite(startAt) || startAt < 0) throw new ConvertError('unsupported', 'Start at must be a whole number.');
+      await pageNumbers(doc, { position: (o.position ?? 'bottom-center') as 'bottom-center', startAt, format: o.format === 'n-of-total' ? 'n-of-total' : 'n' });
+      return [await pdfOut(`${name} (numbered).pdf`, saveBytes(doc))];
+    }
+  }
+  throw new ConvertError('unsupported');
+}
+
+export async function run(job: Job, progress: Progress): Promise<OutputFile[]> {
+  return job.kind === 'convert' ? convert(job, progress) : action(job, progress);
+}
