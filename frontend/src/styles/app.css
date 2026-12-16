@@ -1,1 +1,104 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque/standard.css';
+@import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Light values. `.dark` below overrides the same variables, so utilities switch automatically. */
+@theme {
+  --color-silk: #F7F6FA;
+  --color-surface: #FFFFFF;
+  --color-thread: #E7E2EE;
+  --color-mulberry: #3B1238;
+  --color-mulberry-600: #6B2A63;
+  --color-ink-soft: #6B5868;
+  --color-marigold: #F4B23E;
+  --color-on-marigold: #3B1238;
+  --color-leaf: #2F7D5B;
+  --color-ember: #C2362F;
+
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --text-display: clamp(2.5rem, 1.6rem + 4.2vw, 5rem);
+  --text-display--line-height: 1;
+  --text-title: clamp(1.75rem, 1.4rem + 1.6vw, 2.75rem);
+  --text-title--line-height: 1.08;
+
+  --radius-panel: 1.75rem;
+  --radius-chip: 1rem;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark {
+  --color-silk: #170D17;
+  --color-surface: #211520;
+  --color-thread: #2C1D2B;
+  --color-mulberry: #F3E9F1;
+  --color-mulberry-600: #D9A6CF;
+  --color-ink-soft: #B9A6B5;
+  --color-leaf: #7BC8A2;
+  --color-ember: #FF8A80;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-silk font-sans text-mulberry antialiased;
+    font-size: 1rem;
+    line-height: 1.55;
+    overflow-x: hidden;
+  }
+  h1, h2, h3 {
+    @apply font-display text-balance;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-mulberry-600);
+    outline-offset: 3px;
+    border-radius: 0.5rem;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-marigold) 45%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility ext {
+  /* File extensions: the brand's type moment. Width axis animates between formats. */
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  font-variation-settings: 'wdth' 100;
+  font-variant-ligatures: none;
+}
+
+@utility safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+@keyframes thread {
+  0% { stroke-dashoffset: 1; }
+  55% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -1; }
+}
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}

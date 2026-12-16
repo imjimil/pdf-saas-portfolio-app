@@ -86,6 +86,9 @@ app's loading/progress motif.
 | mulberry-600 | `#6B2A63` | `#D9A6CF` | interactive, links, focus ring |
 | thread | `#E7E2EE` | `#2C1D2B` | hairlines, surfaces, input fills |
 | marigold | `#F4B23E` | `#F4B23E` | the one accent: progress, the "done" moment, logo seam (text on it is mulberry) |
+| surface | `#FFFFFF` | `#211520` | raised panels, chips |
+| ink-soft | `#6B5868` | `#B9A6B5` | secondary text |
+| on-marigold | `#3B1238` | `#3B1238` | text on marigold in both themes |
 | leaf | `#2F7D5B` | `#7BC8A2` | success semantics only |
 | ember | `#C2362F` | `#FF8A80` | error semantics only |
 
