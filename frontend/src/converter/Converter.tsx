@@ -1,0 +1,284 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { Info, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { detectFormat } from '../formats/detect';
+import { dotExt } from '../formats/formats';
+import { ACTIONS, findPair } from '../convert/pairs';
+import { convertPair } from '../convert/run-pair';
+import { checkSize, runJob } from '../convert/runner';
+import { messageFor, toConvertError } from '../convert/errors';
+import type { InputFile, OptionField, OutputFile } from '../convert/types';
+import { Button } from '../ui/Button';
+import { Sheet } from '../ui/Sheet';
+import { useIsWide } from '../lib/useMediaQuery';
+import { cn } from '../lib/cn';
+import { Cocoon } from './Cocoon';
+import { FileList } from './FileList';
+import { TargetPicker } from './TargetPicker';
+import { OptionsForm, withDefaults } from './OptionsForm';
+import { Results } from './Results';
+import { initialState, reducer, type Group } from './state';
+import { dedupe } from './naming';
+import { zipAll } from './zip';
+
+const toInput = async (f: File): Promise<InputFile> => ({ name: f.name, bytes: await f.arrayBuffer() });
+
+/** What a group's target resolves to: a conversion pair or a PDF action. */
+function resolve(g: Group) {
+  if (!g.target) return undefined;
+  if (g.target.startsWith('action:')) {
+    const a = ACTIONS.find((x) => `action:${x.id}` === g.target);
+    return a && { kind: 'action' as const, action: a, options: a.options ?? [], note: undefined, maxMB: a.maxMB };
+  }
+  const p = findPair(g.from, g.target);
+  return p && { kind: 'pair' as const, pair: p, options: p.options ?? [], note: p.note, maxMB: p.maxMB };
+}
+
+const PASSWORD: OptionField = { key: 'password', label: 'Password', type: 'password', default: '' };
+
+export function Converter({ initialTarget, initialAction }: { initialTarget?: string; initialAction?: string }) {
+  const [state, dispatch] = useReducer(reducer, initialState);
+  const [dragging, setDragging] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const abort = useRef<AbortController | null>(null);
+  const wide = useIsWide();
+  const { stage, groups } = state;
+
+  const addFiles = useCallback(
+    async (files: File[]) => {
+      const detected = await Promise.all(files.map(async (file) => ({ file, format: await detectFormat(file) })));
+      dispatch({ type: 'add', files: detected });
+      // Pair and action pages preselect their target for matching files.
+      const preset = initialAction ? `action:${initialAction}` : initialTarget;
+      if (preset)
+        for (const from of new Set(detected.map((d) => d.format)))
+          if (from && (initialAction ? from === 'pdf' : findPair(from, preset))) dispatch({ type: 'setTarget', from, target: preset });
+    },
+    [initialTarget, initialAction],
+  );
+
+  // Page-wide drop, paste, and ⌘/Ctrl+O.
+  useEffect(() => {
+    let depth = 0;
+    const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files');
+    const enter = (e: DragEvent) => hasFiles(e) && (depth++, setDragging(true));
+    const leave = () => --depth <= 0 && ((depth = 0), setDragging(false));
+    const over = (e: DragEvent) => hasFiles(e) && e.preventDefault();
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setDragging(false);
+      if (e.dataTransfer?.files.length) addFiles([...e.dataTransfer.files]);
+    };
+    const paste = (e: ClipboardEvent) => e.clipboardData?.files.length && addFiles([...e.clipboardData.files]);
+    const key = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        pickerRef.current?.click();
+      }
+    };
+    addEventListener('dragenter', enter);
+    addEventListener('dragleave', leave);
+    addEventListener('dragover', over);
+    addEventListener('drop', drop);
+    addEventListener('paste', paste);
+    addEventListener('keydown', key);
+    return () => {
+      removeEventListener('dragenter', enter);
+      removeEventListener('dragleave', leave);
+      removeEventListener('dragover', over);
+      removeEventListener('drop', drop);
+      removeEventListener('paste', paste);
+      removeEventListener('keydown', key);
+    };
+  }, [addFiles]);
+
+  const todo = groups.filter((g) => resolve(g));
+  const units = todo.reduce((n, g) => {
+    const r = resolve(g)!;
+    return n + (r.kind === 'action' && r.action.multiple ? 1 : g.files.length);
+  }, 0);
+  const fileCount = todo.reduce((n, g) => n + g.files.length, 0);
+  const progress = units ? Object.values(state.progress).reduce((a, b) => a + b, 0) / units : 0;
+
+  async function convert() {
+    const ac = new AbortController();
+    abort.current = ac;
+    dispatch({ type: 'start' });
+    const out: OutputFile[] = [];
+    let current = '';
+    try {
+      for (const g of todo) {
+        current = g.from;
+        const r = resolve(g)!;
+        checkSize(g.files, r.maxMB);
+        const opts = withDefaults(r.options, g.options);
+        if (r.kind === 'action') {
+          const batches = r.action.multiple ? [g.files] : g.files.map((f) => [f]);
+          for (const [i, batch] of batches.entries()) {
+            const key = `${g.from}:${i}`;
+            out.push(...(await runJob('pdf', { kind: 'action', action: r.action.id, files: await Promise.all(batch.map(toInput)), options: opts }, (v, label) => dispatch({ type: 'progress', key, value: v, label }), ac.signal)));
+          }
+        } else {
+          for (const [i, f] of g.files.entries()) {
+            const key = `${g.from}:${i}`;
+            const label = g.files.length > 1 ? `Converting ${i + 1} of ${g.files.length}` : undefined;
+            out.push(...(await convertPair(r.pair, [await toInput(f)], opts, (v, l) => dispatch({ type: 'progress', key, value: v, label: l ?? label }), ac.signal)));
+          }
+        }
+      }
+      const names = dedupe(out.map((f) => f.name));
+      dispatch({ type: 'finish', results: out.map((f, i) => ({ ...f, name: names[i] })) });
+    } catch (e) {
+      const err = toConvertError(e);
+      dispatch({ type: 'fail', code: err.code, message: err.message, from: current });
+    } finally {
+      abort.current = null;
+    }
+  }
+
+  const downloadAll = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(zipAll(state.results));
+    a.download = `cocoon-${state.results.length}-files.zip`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+  };
+
+  const withOptions = groups.filter((g) => (resolve(g)?.options.length ?? 0) > 0);
+  const notes = todo.map((g) => resolve(g)!.note).filter(Boolean) as string[];
+  const firstTarget = todo[0]?.target;
+  const toExt = firstTarget?.startsWith('action:') ? '.pdf' : firstTarget && dotExt(firstTarget);
+  const fromExt = groups.length ? groups.map((g) => (g.from === 'unknown' ? '?' : dotExt(g.from))).slice(0, 2).join(' ') : undefined;
+  const untargeted = groups.filter((g) => g.from !== 'unknown' && !g.target);
+
+  const optionsBody = withOptions.map((g) => (
+    <div key={g.from} className="flex flex-col gap-3">
+      {withOptions.length > 1 && <p className="font-semibold text-ink-soft">{dotExt(g.from)} files</p>}
+      <OptionsForm fields={resolve(g)!.options} values={g.options} onChange={(key, value) => dispatch({ type: 'setOption', from: g.from, key, value })} />
+    </div>
+  ));
+
+  const actionBar = stage !== 'empty' && (
+    <div className={cn('z-20 flex flex-col gap-3', !wide && 'safe-bottom fixed inset-x-0 bottom-0 border-t border-thread bg-silk/95 px-4 pt-3 backdrop-blur-md')}>
+      {stage === 'ready' && notes.length > 0 && (
+        <p className="flex gap-2 text-sm text-ink-soft">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> {notes[0]}
+        </p>
+      )}
+      <div className="flex gap-2">
+        {!wide && stage === 'ready' && withOptions.length > 0 && (
+          <Button variant="secondary" size="lg" onClick={() => setSheetOpen(true)} aria-label="Options">
+            <SlidersHorizontal className="size-5" aria-hidden />
+          </Button>
+        )}
+        {stage === 'ready' && (
+          <Button size="lg" className="flex-1" disabled={!fileCount} onClick={convert}>
+            {fileCount > 1 ? `Convert ${fileCount} files` : 'Convert'}
+          </Button>
+        )}
+        {stage === 'running' && (
+          <Button size="lg" variant="secondary" className="flex-1" onClick={() => abort.current?.abort()}>
+            Cancel
+          </Button>
+        )}
+        {stage === 'done' && (
+          <>
+            {state.results.length > 1 && (
+              <Button size="lg" className="flex-1" onClick={downloadAll}>
+                Download all (.zip)
+              </Button>
+            )}
+            <Button size="lg" variant={state.results.length > 1 ? 'secondary' : 'primary'} className={state.results.length > 1 ? '' : 'flex-1'} onClick={() => dispatch({ type: 'reset' })}>
+              <RotateCcw className="size-4" aria-hidden /> {state.results.length > 1 ? 'Start over' : 'Convert another file'}
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  const filesPart = (g: Group) => {
+    const r = resolve(g);
+    return (
+      <FileList
+        key={'f' + g.from}
+        group={g}
+        ordered={r?.kind === 'action' && !!r.action.multiple}
+        disabled={stage === 'running'}
+        onRemove={(index) => dispatch({ type: 'remove', from: g.from, index })}
+        onMove={(index, by) => dispatch({ type: 'move', from: g.from, index, by })}
+      />
+    );
+  };
+
+  const settingsPart = (g: Group) => {
+    const err = state.error?.from === g.from ? state.error : undefined;
+    const needsPassword = err && (err.code === 'password-required' || err.code === 'wrong-password');
+    return (
+      <div key={'s' + g.from} className="flex flex-col gap-4">
+        {g.from === 'unknown' ? (
+          <p className="text-ink-soft">
+            We can't read this file type yet. See <a className="font-semibold text-mulberry-600 underline" href="/formats">every format Cocoon supports</a>.
+          </p>
+        ) : (
+          stage !== 'done' && <TargetPicker group={g} onPick={(target) => dispatch({ type: 'setTarget', from: g.from, target })} />
+        )}
+        {err && err.code !== 'cancelled' && (
+          <div role="alert" className="rounded-chip border border-ember/40 p-4 text-ember">
+            <p className="font-semibold">{err.code === 'unknown' ? messageFor('unknown') : err.message}</p>
+            {needsPassword && (
+              <div className="mt-3 flex flex-col gap-3 text-mulberry">
+                <OptionsForm fields={[PASSWORD]} values={g.options} onChange={(key, value) => dispatch({ type: 'setOption', from: g.from, key, value })} />
+                <Button onClick={convert}>Try again</Button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className={cn('grid gap-6', groups.length > 0 && 'md:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]', !wide && stage !== 'empty' && 'pb-40')}>
+      <div className="flex min-w-0 flex-col gap-5">
+        <Cocoon stage={stage} fromExt={fromExt} toExt={toExt} progress={progress} label={state.label} dragging={dragging} onFiles={addFiles} pickerRef={pickerRef} />
+        {stage === 'done' ? (
+          <Results files={state.results} />
+        ) : wide ? (
+          groups.map(filesPart)
+        ) : (
+          groups.map((g) => (
+            <div key={g.from} className="flex flex-col gap-4">
+              {filesPart(g)}
+              {settingsPart(g)}
+            </div>
+          ))
+        )}
+      </div>
+
+      {groups.length > 0 && (
+        <aside className="flex flex-col gap-6" aria-label="Conversion settings">
+          {wide && stage !== 'done' && groups.map(settingsPart)}
+          {wide && stage === 'ready' && withOptions.length > 0 && (
+            <Sheet open onClose={() => {}} title="Options">{optionsBody}</Sheet>
+          )}
+          {untargeted.length > 0 && stage === 'ready' && todo.length > 0 && (
+            <p className="text-sm text-ink-soft">
+              {untargeted.map((g) => dotExt(g.from)).join(', ')} files won't be converted until you pick a format for them.
+            </p>
+          )}
+          {wide && actionBar}
+        </aside>
+      )}
+
+      {!wide && actionBar}
+      {!wide && (
+        <Sheet open={sheetOpen && stage === 'ready'} onClose={() => setSheetOpen(false)} title="Options">
+          <div className="flex flex-col gap-6 pb-2">{optionsBody}</div>
+        </Sheet>
+      )}
+    </div>
+  );
+}

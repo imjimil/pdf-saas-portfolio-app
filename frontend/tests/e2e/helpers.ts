@@ -1,0 +1,35 @@
+import { expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+
+export const fixture = (name: string) => new URL(`../fixtures/${name}`, import.meta.url).pathname;
+
+export async function addFiles(page: Page, files: (string | { name: string; mimeType: string; buffer: Buffer })[]) {
+  // Playwright can't mix paths and buffers in one call, so read fixtures into buffers.
+  const payload = files.map((f) => (typeof f === 'string' ? { name: f, mimeType: '', buffer: readFileSync(fixture(f)) } : f));
+  await page.locator('input[type=file][name=files]').setInputFiles(payload);
+}
+
+export async function downloadBytes(page: Page, trigger: () => Promise<void>) {
+  const [d] = await Promise.all([page.waitForEvent('download'), trigger()]);
+  return { name: d.suggestedFilename(), bytes: readFileSync((await d.path())!) };
+}
+
+/** Press Tab (Option+Tab on WebKit) until an element whose accessible text matches is focused. */
+export async function tabTo(page: Page, browserName: string, re: RegExp, max = 40) {
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    const t = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      return (el?.getAttribute('aria-label') ?? '') + ' ' + (el?.innerText ?? '');
+    });
+    if (re.test(t)) return;
+  }
+  throw new Error(`Could not tab to ${re}`);
+}
+
+export async function expectNoSeriousA11y(page: Page) {
+  const r = await new AxeBuilder({ page }).analyze();
+  const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+}
