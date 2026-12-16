@@ -185,7 +185,7 @@ test are shown (`tested: true` gate, enforced in CI).
 | media | `@ffmpeg/ffmpeg` (`core` single-thread; `core-mt` when cross-origin isolated) | video mp4, webm, mov, mkv, avi, gif; audio mp3, wav, ogg, flac, m4a/aac, opus; video→audio, video→gif, trim/compress options |
 | subtitles | ffmpeg / small TS | srt ↔ vtt ↔ ass |
 | docs | `pandoc-wasm` | md, html, docx, odt, rtf, epub, latex, rst, org, asciidoc, typst, ipynb, txt, mediawiki, textile, docbook, fb2, jats, opml, pptx (out) |
-| office | ZetaOffice / LibreOffice WASM via `zetajs` | doc/docx/odt/rtf/xls/xlsx/ods/ppt/pptx/odp → pdf at full fidelity; doc↔docx↔odt, xls↔xlsx↔ods, ppt↔pptx↔odp. ~50 MB one-time download, shown up front with a "Download engine (50 MB)" confirmation on cellular. |
+| office | LibreOffice WASM: `@matbee/libreoffice-converter` (npm-pinned, self-hosted) or ZetaOffice via `zetajs` — spike 1 picks | doc/docx/odt/rtf/xls/xlsx/ods/ppt/pptx/odp → pdf at full fidelity; doc↔docx↔odt, xls↔xlsx↔ods, ppt↔pptx↔odp. ~50 MB one-time download, shown up front with a "Download engine (50 MB)" confirmation on cellular. |
 | pdf | `@cantoo/pdf-lib`, `pdfjs-dist` | merge, split, extract/reorder/rotate/delete pages, protect (AES-256), unlock, watermark, page numbers, compress (image re-encode + object streams), pdf→jpg/png per page, images→pdf, pdf→txt/md/html, pdf→docx (text-flow, layout simplified, labelled) |
 | ocr | `tesseract.js` | image/scanned pdf → txt, searchable pdf; language picker (models fetched on demand) |
 | data | SheetJS (CDN tarball), `papaparse`, `js-yaml`, `smol-toml`, `fast-xml-parser` | csv, tsv, json, ndjson, xml, yaml, toml, xlsx, xls, ods, html table, markdown table, sql inserts |
@@ -231,9 +231,11 @@ test are shown (`tested: true` gate, enforced in CI).
 deploys only tested pairs.
 
 1. **Foundation + core** — brand, shell, master flow, PWA, privacy panel; engines: pdf,
-   image, data, docs (pandoc). Replaces the old app at launch.
+   image, data, docs (pandoc), office (LibreOffice WASM — Word→PDF is the single most
+   common conversion and the old app has it, so it must be in the launch; gated on spike 1).
+   Replaces the old app at launch.
 2. **Media** — ffmpeg (audio, video, gif, subtitles), OCR.
-3. **Office** — ZetaOffice (gated on spike 1), fonts, archives.
+3. **Packaging** — fonts, archives.
 4. **Niche** — vector tracing, 3D, geo, email.
 
 ## Decommissioning & legacy (Claude's call)
