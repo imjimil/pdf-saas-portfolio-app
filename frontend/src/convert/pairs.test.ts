@@ -35,4 +35,10 @@ describe('pair registry', () => {
     ];
     expect(targetsFor('png', list).map((p) => p.to)).toEqual(['jpg', 'avif', 'bmp']);
   });
+
+  it('a via pair shows its final leg options', () => {
+    const via = PAIRS.find((p) => p.from === 'heic' && p.to === 'pdf')!;
+    expect(via.via).toBe('png');
+    expect(via.options?.map((o) => o.key)).toEqual(findPair('png', 'pdf')!.options!.map((o) => o.key));
+  });
 });

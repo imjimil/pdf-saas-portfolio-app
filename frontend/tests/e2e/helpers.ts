@@ -33,3 +33,11 @@ export async function expectNoSeriousA11y(page: Page) {
   const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
 }
+
+/** Opens the options UI: a bottom sheet on phones, already inline on wide screens. Returns a closer. */
+export async function openOptions(page: Page) {
+  if (page.viewportSize()!.width >= 768) return async () => {};
+  await page.getByRole('button', { name: /^options/i }).click();
+  await expect(page.getByRole('dialog', { name: 'Options' })).toBeVisible();
+  return async () => page.getByRole('button', { name: 'Close' }).click();
+}

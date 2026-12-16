@@ -26,9 +26,10 @@ describe('convertPair', () => {
     };
     const pair: Pair = { from: 'heic', to: 'pdf', engine: 'pdf', via: 'png', maxMB: 80 };
     const seen: number[] = [];
-    const out = await convertPair(pair, [{ name: 'a.heic', bytes: new ArrayBuffer(2) }], { pageSize: 'a4' }, (v) => seen.push(v), undefined, (f, t) => legs[`${f}-to-${t}`]);
+    const out = await convertPair(pair, [{ name: 'a.heic', bytes: new ArrayBuffer(2) }], { pageSize: 'a4', password: 'pw12' }, (v) => seen.push(v), undefined, (f, t) => legs[`${f}-to-${t}`]);
     expect(jobs.map((j) => j.kind === 'convert' && `${j.from}>${j.to}`)).toEqual(['heic>png', 'png>pdf']);
-    expect(jobs[1].options).toEqual({ pageSize: 'a4' });
+    expect(jobs[0].options).toEqual({ password: 'pw12' }); // the input password opens the first leg
+    expect(jobs[1].options).toEqual({ pageSize: 'a4', password: 'pw12' });
     expect(seen).toEqual([0.5, 1]);
     expect(out[0].name).toBe('x.pdf');
   });

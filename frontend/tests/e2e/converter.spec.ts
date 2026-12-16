@@ -89,3 +89,13 @@ test('unknown files explain themselves', async ({ page }) => {
   await addFiles(page, [{ name: 'mystery.bin', mimeType: 'application/octet-stream', buffer: Buffer.from([1, 2, 3, 0, 9]) }]);
   await expect(page.getByText(/can't read this file type yet/i)).toBeVisible();
 });
+
+test('converting again after a page reload still loads the engine', async ({ page }) => {
+  for (let round = 0; round < 2; round++) {
+    await page.goto('/');
+    await addFiles(page, ['sample.csv']);
+    await page.getByRole('button', { name: /^\.json/ }).click();
+    await page.getByRole('button', { name: /^convert/i }).click();
+    await expect(page.getByRole('link', { name: /download sample\.json/i })).toBeVisible();
+  }
+});
