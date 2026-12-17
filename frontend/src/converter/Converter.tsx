@@ -2,7 +2,8 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Info, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { detectFormat } from '../formats/detect';
 import { dotExt } from '../formats/formats';
-import { ACTIONS, findPair } from '../convert/pairs';
+import { actionOutput, findAction, findPair } from '../convert/pairs';
+import { presetFor } from './preset';
 import { convertPair } from '../convert/run-pair';
 import { checkSize, runJob } from '../convert/runner';
 import { messageFor, toConvertError } from '../convert/errors';
@@ -26,11 +27,11 @@ import { takeSharedFiles } from '../convert/shared';
 
 const toInput = async (f: File): Promise<InputFile> => ({ name: f.name, bytes: await f.arrayBuffer() });
 
-/** What a group's target resolves to: a conversion pair or a PDF action. */
+/** What a group's target resolves to: a conversion pair or an action. */
 function resolve(g: Group) {
   if (!g.target) return undefined;
   if (g.target.startsWith('action:')) {
-    const a = ACTIONS.find((x) => `action:${x.id}` === g.target);
+    const a = findAction(g.target.slice('action:'.length));
     return a && { kind: 'action' as const, action: a, options: a.options ?? [], note: undefined, maxMB: a.maxMB };
   }
   const p = findPair(g.from, g.target);
@@ -50,7 +51,7 @@ function enginesFor(g: Group): string[] {
 
 const PASSWORD: OptionField = { key: 'password', label: 'Password', type: 'password', default: '' };
 
-export function Converter({ initialTarget, initialAction, hint }: { initialTarget?: string; initialAction?: string; hint?: string }) {
+export function Converter({ initialTarget, initialAction, hint }: { initialTarget?: string; initialAction?: string | string[]; hint?: string }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [dragging, setDragging] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -63,11 +64,12 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
     async (files: File[]) => {
       const detected = await Promise.all(files.map(async (file) => ({ file, format: await detectFormat(file) })));
       dispatch({ type: 'add', files: detected });
-      // Pair and action pages preselect their target for matching files.
-      const preset = initialAction ? `action:${initialAction}` : initialTarget;
-      if (preset)
-        for (const from of new Set(detected.map((d) => d.format)))
-          if (from && (initialAction ? from === 'pdf' : findPair(from, preset))) dispatch({ type: 'setTarget', from, target: preset });
+      // Pair and tool pages preselect a target for the files it fits.
+      const actions = initialAction === undefined ? undefined : [initialAction].flat();
+      for (const from of new Set(detected.map((d) => d.format))) {
+        const target = from && presetFor(from, { target: initialTarget, actions });
+        if (target) dispatch({ type: 'setTarget', from, target });
+      }
     },
     [initialTarget, initialAction],
   );
@@ -156,7 +158,7 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
           const batches = r.action.multiple ? [g.files] : g.files.map((f) => [f]);
           for (const [i, batch] of batches.entries()) {
             const key = `${g.from}:${i}`;
-            out.push(...(await runJob('pdf', { kind: 'action', action: r.action.id, files: await Promise.all(batch.map(toInput)), options: opts }, (v, label) => dispatch({ type: 'progress', key, value: v, label }), ac.signal)));
+            out.push(...(await runJob(r.action.engine, { kind: 'action', action: r.action.id, files: await Promise.all(batch.map(toInput)), options: opts }, (v, label) => dispatch({ type: 'progress', key, value: v, label }), ac.signal)));
           }
         } else if (r.pair.batch) {
           const key = `${g.from}:0`;
@@ -189,8 +191,8 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
 
   const withOptions = groups.filter((g) => (resolve(g)?.options.length ?? 0) > 0);
   const notes = todo.map((g) => resolve(g)!.note).filter(Boolean) as string[];
-  const firstTarget = todo[0]?.target;
-  const toExt = firstTarget?.startsWith('action:') ? '.pdf' : firstTarget && dotExt(firstTarget);
+  const first = todo[0] && resolve(todo[0]);
+  const toExt = first?.kind === 'action' ? dotExt(actionOutput(first.action, todo[0].from)) : todo[0]?.target && dotExt(todo[0].target);
   const fromExt = groups.length ? groups.map((g) => (g.from === 'unknown' ? '?' : dotExt(g.from))).slice(0, 2).join(' ') : undefined;
   const untargeted = groups.filter((g) => g.from !== 'unknown' && !g.target);
   const tooMany = todo.filter((g) => { const r = resolve(g); return r?.kind === 'action' && r.action.single && g.files.length > 1; });

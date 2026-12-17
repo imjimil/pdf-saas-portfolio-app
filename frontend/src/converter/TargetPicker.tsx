@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { ACTIONS, targetsFor } from '../convert/pairs';
+import { actionsFor, targetsFor } from '../convert/pairs';
 import { FAMILY_LABELS, FORMATS, dotExt, type Family } from '../formats/formats';
 import { Chip } from '../ui/Chip';
 import type { Group } from './state';
 
 const SHOWN = 6;
+
+const workOn = (from: string) =>
+  from === 'pdf' ? 'PDF' : ['image', 'raw', 'vector'].includes(FORMATS[from]?.family) ? 'image' : 'file';
 
 function TargetChip({ id, selected, onPick }: { id: string; selected: boolean; onPick: () => void }) {
   return (
@@ -19,7 +22,7 @@ function TargetChip({ id, selected, onPick }: { id: string; selected: boolean; o
 export function TargetPicker({ group, onPick }: { group: Group; onPick: (target: string) => void }) {
   const [all, setAll] = useState(false);
   const targets = targetsFor(group.from);
-  const actions = group.from === 'pdf' ? ACTIONS : [];
+  const actions = actionsFor(group.from);
   const n = group.files.length;
   const heading = `Turn ${n === 1 ? 'it' : `${n} ${dotExt(group.from)} files`} into`;
 
@@ -77,7 +80,7 @@ export function TargetPicker({ group, onPick }: { group: Group; onPick: (target:
       )}
       {actions.length > 0 && (
         <div>
-          <h3 className="mb-3 text-lg">Or work on the PDF</h3>
+          <h3 className="mb-3 text-lg">Or work on the {workOn(group.from)}</h3>
           <div className="flex flex-wrap gap-2">
             {actions.map((a) => (
               <Chip key={a.id} selected={group.target === `action:${a.id}`} onClick={() => onPick(`action:${a.id}`)}>
