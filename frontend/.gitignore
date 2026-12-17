@@ -8,3 +8,4 @@ playwright-report/
 public/pdfjs/
 public/wasm/
 public/engines.json
+models/

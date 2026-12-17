@@ -29,17 +29,22 @@ function pack(src, dir, name) {
 }
 
 const manifest = {};
-function engine(id, pkg, packed, copied) {
-  const base = `/wasm/${id}-${version(pkg)}/`;
+/** `version` names the folder (a package version, or a model revision); `root` is what the `from` paths are under. */
+function engine(id, version, root, packed, copied) {
+  const base = `/wasm/${id}-${version}/`;
   const dir = `public${base}`;
   mkdirSync(dir, { recursive: true });
-  for (const [from, to] of copied) cpSync(from.startsWith('scripts/') ? from : `node_modules/${pkg}/${from}`, `${dir}${to}`);
-  manifest[id] = { base, files: Object.fromEntries(packed.map(([from, to]) => [to, pack(`node_modules/${pkg}/${from}`, dir, to)])) };
+  for (const [from, to] of copied) cpSync(from.startsWith('scripts/') ? from : `${root}/${from}`, `${dir}${to}`);
+  manifest[id] = { base, files: Object.fromEntries(packed.map(([from, to]) => [to, pack(`${root}/${from}`, dir, to)])) };
 }
 
-engine('office', '@matbee/libreoffice-converter',
+engine('office', version('@matbee/libreoffice-converter'), 'node_modules/@matbee/libreoffice-converter',
   [['wasm/soffice.wasm', 'soffice.wasm'], ['wasm/soffice.data', 'soffice.data']],
   [['wasm/soffice.js', 'soffice.js'], ['wasm/soffice.worker.js', 'soffice.worker.js'], ['dist/browser.worker.global.js', 'browser.worker.global.js'], ['scripts/office-worker.js', 'office-worker.js']]);
-engine('pandoc', 'pandoc-wasm', [['src/pandoc.wasm', 'pandoc.wasm']], []);
+engine('pandoc', version('pandoc-wasm'), 'node_modules/pandoc-wasm', [['src/pandoc.wasm', 'pandoc.wasm']], []);
+// The AI runtime, and the two models from scripts/fetch-models.mjs. The model number is a revision: bump it if a model changes, so caches refresh.
+engine('ai-runtime', version('onnxruntime-web'), 'node_modules/onnxruntime-web', [['dist/ort-wasm-simd-threaded.asyncify.wasm', 'ort.wasm']], []);
+engine('ai-cutout', '1', 'models', [['isnet-general-use.onnx', 'model.onnx']], []);
+engine('ai-upscale', '1', 'models', [['realesrgan_general_x4v3.onnx', 'model.onnx']], []);
 writeFileSync('public/engines.json', JSON.stringify(manifest, null, 1));
 console.log('assets ready:', Object.entries(manifest).map(([k, v]) => `${k} ${(Object.values(v.files).reduce((n, f) => n + f.bytes, 0) / 1e6).toFixed(1)} MB`).join(', '));

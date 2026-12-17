@@ -22,6 +22,11 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - name: Cache the AI models
+        uses: actions/cache@v4
+        with:
+          path: frontend/models
+          key: models-${{ hashFiles('frontend/scripts/fetch-models.mjs') }}
       # Unit tests read the downloaded RAW samples too, so fetch them first.
       - name: Cache downloaded camera RAW fixtures
         uses: actions/cache@v4
@@ -52,13 +57,18 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Cache the AI models
+        uses: actions/cache@v4
+        with:
+          path: frontend/models
+          key: models-${{ hashFiles('frontend/scripts/fetch-models.mjs') }}
       - name: Cache the chunked LibreOffice and pandoc engine files
         uses: actions/cache@v4
         with:
           path: |
             frontend/public/wasm
             frontend/public/engines.json
-          key: engines-${{ hashFiles('frontend/package-lock.json', 'frontend/scripts/copy-assets.mjs', 'frontend/scripts/office-worker.js') }}
+          key: engines-${{ hashFiles('frontend/package-lock.json', 'frontend/scripts/copy-assets.mjs', 'frontend/scripts/fetch-models.mjs', 'frontend/scripts/office-worker.js') }}
       - run: npx playwright install --with-deps chromium webkit
       # One worker: --no-deps drops the projects' ordering, and LibreOffice instances starting together stall each other.
       - run: npx playwright test --project=office-chromium --project=office-iphone --no-deps --workers=1
