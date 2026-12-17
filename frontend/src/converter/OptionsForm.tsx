@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { OptionField, Options } from '../convert/types';
 import { cn } from '../lib/cn';
 
-const input = 'h-12 w-full rounded-[0.875rem] border border-thread bg-silk px-4 text-mulberry placeholder:text-ink-soft focus-visible:border-mulberry-600';
+export const inputClass = 'h-12 w-full rounded-[0.875rem] border border-thread bg-silk px-4 text-mulberry placeholder:text-ink-soft focus-visible:border-mulberry-600';
 
 export const withDefaults = (fields: OptionField[] = [], opts: Options = {}): Options =>
   ({ ...Object.fromEntries(fields.map((f) => [f.key, f.default])), ...opts });
@@ -42,7 +42,7 @@ function Field({ field, value, onChange }: { field: OptionField; value: unknown;
         {field.type === 'range' && <span className="font-normal text-ink-soft">{String(value)}</span>}
       </label>
       {field.type === 'select' ? (
-        <select id={id} value={String(value)} onChange={(e) => onChange(e.target.value)} aria-describedby={described} className={input}>
+        <select id={id} value={String(value)} onChange={(e) => onChange(e.target.value)} aria-describedby={described} className={inputClass}>
           {field.choices?.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
       ) : field.type === 'range' ? (
@@ -57,7 +57,7 @@ function Field({ field, value, onChange }: { field: OptionField; value: unknown;
           value={String(value ?? '')}
           onChange={(e) => onChange(e.target.value)}
           aria-describedby={described}
-          className={input}
+          className={inputClass}
         />
       )}
       {help}

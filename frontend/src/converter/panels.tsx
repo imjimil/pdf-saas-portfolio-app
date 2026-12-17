@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { Options } from '../convert/types';
 import type { PageSpec } from '../engines/pdf/ops';
 import { CropPanel } from './CropPanel';
+import { FormPanel } from './FormPanel';
 import { PageGrid } from './PageGrid';
 import { RedactPanel } from './RedactPanel';
 import { SignPanel } from './SignPanel';
@@ -34,5 +35,6 @@ export const PANELS: Record<string, Panel> = {
   pages: { component: OrganizePanel, requires: 'layout' },
   crop: { component: CropPanel, requires: 'box' },
   redact: { component: RedactPanel, requires: 'boxes' },
+  form: { component: FormPanel, requires: 'fields' },
   place: { component: SignPanel, requires: 'placement' },
 };
