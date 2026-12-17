@@ -151,3 +151,28 @@ test('every PDF action produces a valid PDF', async ({ page }) => {
   expect(Buffer.from(unlocked[0].b64, 'base64').toString('latin1')).not.toContain('/Encrypt');
   expect([...done, 'unlock'].sort()).toEqual([...ids].sort());
 });
+
+test('every image action produces a valid image', async ({ page }) => {
+  await ready(page);
+  const jpg = readFileSync(fixture('sample.jpg')).toString('base64');
+  const run = (action: string, options: Record<string, unknown>) =>
+    page.evaluate(
+      async ({ action, options, jpg }) => {
+        const c = window.__burrow!;
+        const a = c.ACTIONS.find((x) => x.id === action)!;
+        const defaults = Object.fromEntries((a.options ?? []).map((f) => [f.key, f.default]));
+        const files = [{ name: 'in.jpg', bytes: Uint8Array.from(atob(jpg), (ch) => ch.charCodeAt(0)).buffer }];
+        const out = await c.runJob(a.engine, { kind: 'action', action, from: 'jpg', files, options: { ...defaults, ...options } }, () => {});
+        return out.map((f) => ({ name: f.name, b64: btoa(String.fromCharCode(...new Uint8Array(f.bytes))) }));
+      },
+      { action, options, jpg },
+    );
+  const ids = await page.evaluate(() => window.__burrow!.ACTIONS.filter((a) => a.accepts.includes('jpg')).map((a) => a.id));
+  expect(ids.length).toBeGreaterThan(0);
+  const done: string[] = [];
+  for (const id of ids) {
+    await check('jpg', await run(id, { size: '50%' }));
+    done.push(id);
+  }
+  expect(done.sort()).toEqual(ids.sort());
+});

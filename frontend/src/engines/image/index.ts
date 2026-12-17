@@ -1,10 +1,10 @@
-import { initializeImageMagick, ImageMagick, MagickImageCollection, MagickColor, MagickGeometry, MagickReadSettings, AlphaAction, type IMagickImage, type MagickFormat } from '@imagemagick/magick-wasm';
+import { initializeImageMagick, ImageMagick, MagickImageCollection, MagickColor, MagickGeometry, MagickReadSettings, AlphaAction, QuantizeSettings, MagickFormat, type IMagickImage } from '@imagemagick/magick-wasm';
 import wasmUrl from '@imagemagick/magick-wasm/magick.wasm?url';
 import { ConvertError } from '../../convert/errors';
 import type { Job, Options, OutputFile, Progress } from '../../convert/types';
 import { FORMATS } from '../../formats/formats';
 import { EDIT_OUTPUT, LOSSY } from './pairs';
-import { parseSize } from './tools';
+import { parseSize, privateInfo, searchQuality } from './tools';
 
 let ready: Promise<void> | undefined;
 const init = () => (ready ??= initializeImageMagick(new URL(wasmUrl, self.location.href)));
@@ -85,6 +85,59 @@ const TURNS: Record<string, Edit> = {
   'flip-v': (img) => img.flip(),
 };
 
+interface Level {
+  quality: number;
+  /** Longest side to shrink to; 0 keeps the size. */
+  maxPx: number;
+  /** Palette size for PNG; 0 keeps full colour. */
+  colors: number;
+}
+const LEVELS: Record<string, Level> = {
+  light: { quality: 90, maxPx: 0, colors: 0 },
+  balanced: { quality: 75, maxPx: 2560, colors: 256 },
+  strong: { quality: 60, maxPx: 1600, colors: 128 },
+};
+
+const sizeLabel = (kb: number) => (kb >= 1000 ? `${kb / 1000} MB` : `${kb} KB`);
+
+/** Whether the file holds anything stripping would remove: EXIF, XMP, IPTC, comments. */
+const carriesPrivate = (bytes: Uint8Array, from: string) =>
+  ImageMagick.read(bytes, fmt(from, READ_AS), (img) => img.profileNames.some((n) => n !== 'icc' && n !== 'icm') || !!img.getAttribute('comment'));
+
+function compress(bytes: Uint8Array, from: string, to: string, o: Options): Done {
+  const level = LEVELS[String(o.level)] ?? LEVELS.balanced;
+  const strip = o.stripMetadata !== false;
+  const shrink: Edit = (img) => {
+    if (level.maxPx && Math.max(img.width, img.height) > level.maxPx) {
+      const g = new MagickGeometry(level.maxPx, level.maxPx);
+      g.greater = true;
+      img.resize(g);
+    }
+    if (to === 'png') {
+      if (level.colors) img.quantize(Object.assign(new QuantizeSettings(), { colors: level.colors }));
+      img.settings.setDefine(MagickFormat.Png, 'compression-level', 9);
+    }
+  };
+  const encode = (quality: number, scale = 1) =>
+    convertOne(bytes, from, to, { quality, stripMetadata: strip }, (img) => {
+      shrink(img);
+      if (scale < 1) img.resize(new MagickGeometry(Math.max(1, Math.round(img.width * scale)), Math.max(1, Math.round(img.height * scale))));
+    })[0];
+
+  let out = encode(level.quality);
+  let note: string | undefined;
+  const limitKB = Number(o.target);
+  // A lossy WebP may be animated, and quality can't be searched per frame: leave those at their level.
+  if (limitKB > 0 && LOSSY.has(to) && from !== 'webp' && out.length > limitKB * 1000) {
+    const found = searchQuality((q, s) => encode(q, s).length, limitKB * 1000, level.quality);
+    out = encode(found.quality, found.scale);
+    if (!found.reached) note = `Couldn't get under ${sizeLabel(limitKB)}; this is the smallest it gets without ruining it`;
+  }
+  // Never hand back a bigger file, unless keeping the original would keep the private info the person asked to drop.
+  if (to === from && out.length >= bytes.length && !(strip && carriesPrivate(bytes, from))) return { bytes, note: note ?? 'Already small, kept as is' };
+  return { bytes: out, note };
+}
+
 /** Image tools: a conversion from a format to itself (HEIC to JPG) plus one edit. */
 const TOOLS: Record<string, (bytes: Uint8Array, from: string, to: string, o: Options) => Done> = {
   resize: (bytes, from, to, o) => ({
@@ -93,6 +146,11 @@ const TOOLS: Record<string, (bytes: Uint8Array, from: string, to: string, o: Opt
       if (size) img.resize(new MagickGeometry(size.w, size.h));
     })[0],
   }),
+  'compress-image': (bytes, from, to, o) => compress(bytes, from, to, o),
+  'strip-metadata': (bytes, from, to) => {
+    const labels = ImageMagick.read(bytes, fmt(from, READ_AS), (img) => privateInfo((name) => img.getAttribute(name)));
+    return { bytes: convertOne(bytes, from, to, { stripMetadata: true })[0], note: labels.length ? `Removed: ${labels.join(', ')}` : 'No private info found' };
+  },
   rotate: (bytes, from, to, o) => {
     const turn = TURNS[String(o.turn)];
     if (!turn) throw new ConvertError('unsupported');
