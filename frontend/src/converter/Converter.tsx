@@ -171,7 +171,7 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
           const batches = r.action.multiple ? [g.files] : g.files.map((f) => [f]);
           for (const [i, batch] of batches.entries()) {
             const key = `${g.from}:${i}`;
-            out.push(...(await runJob(r.action.engine, { kind: 'action', action: r.action.id, files: await Promise.all(batch.map(toInput)), options: opts }, (v, label) => dispatch({ type: 'progress', key, value: v, label }), ac.signal)));
+            out.push(...(await runJob(r.action.engine, { kind: 'action', action: r.action.id, from: g.from, files: await Promise.all(batch.map(toInput)), options: opts }, (v, label) => dispatch({ type: 'progress', key, value: v, label }), ac.signal)));
           }
         } else if (r.pair.batch) {
           const key = `${g.from}:0`;

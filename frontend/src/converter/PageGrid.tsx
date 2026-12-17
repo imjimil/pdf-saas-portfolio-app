@@ -22,7 +22,7 @@ export function PageGrid({ file, password, onPassword, onChange }: { file: File;
     let live = true;
     setError(undefined);
     file.arrayBuffer().then((bytes) =>
-      runJob('pdf', { kind: 'action', action: 'thumbnails', files: [{ name: file.name, bytes }], options: { password, maxPx: 220 } }, () => {})
+      runJob('pdf', { kind: 'action', action: 'thumbnails', from: 'pdf', files: [{ name: file.name, bytes }], options: { password, maxPx: 220 } }, () => {})
         .then((t) => {
           if (!live) return;
           setThumbs(t);

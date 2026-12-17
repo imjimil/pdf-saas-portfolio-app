@@ -64,7 +64,7 @@ export type Options = Record<string, unknown>;
 
 export type Job =
   | { kind: 'convert'; from: string; to: string; files: InputFile[]; options: Options }
-  | { kind: 'action'; action: string; files: InputFile[]; options: Options };
+  | { kind: 'action'; action: string; from: string; files: InputFile[]; options: Options };
 
 export type ErrorCode =
   | 'password-required'

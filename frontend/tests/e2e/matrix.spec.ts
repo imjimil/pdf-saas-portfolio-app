@@ -117,7 +117,7 @@ test('every PDF action produces a valid PDF', async ({ page }) => {
         const a = c.ACTIONS.find((x) => x.id === action)!;
         const defaults = Object.fromEntries((a.options ?? []).map((f) => [f.key, f.default]));
         const files = inputs.map((b64, i) => ({ name: `in${i}.pdf`, bytes: Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer }));
-        const out = await c.runJob(a.engine, { kind: 'action', action, files, options: { ...defaults, ...options } }, () => {});
+        const out = await c.runJob(a.engine, { kind: 'action', action, from: 'pdf', files, options: { ...defaults, ...options } }, () => {});
         return out.map((f) => {
           let s = '';
           const u = new Uint8Array(f.bytes);
@@ -127,7 +127,7 @@ test('every PDF action produces a valid PDF', async ({ page }) => {
       },
       { action, options, inputs },
     );
-  const ids = await page.evaluate(() => window.__burrow!.ACTIONS.map((a) => a.id));
+  const ids = await page.evaluate(() => window.__burrow!.ACTIONS.filter((a) => a.accepts.includes('pdf')).map((a) => a.id));
   const OPTIONS: Record<string, [Record<string, unknown>, string[]?]> = {
     merge: [{}, [pdf, pdf]],
     split: [{ mode: 'every-page' }],
