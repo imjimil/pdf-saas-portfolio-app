@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
-import { ArrowLeftRight, FileText, LayoutGrid, ShieldCheck } from 'lucide-react';
+import { ArrowLeftRight, LayoutGrid, ShieldCheck, Wrench } from 'lucide-react';
 import { Logo } from '../brand/Logo';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { cn } from '../lib/cn';
 
 const NAV = [
   { to: '/', label: 'Convert', icon: ArrowLeftRight },
-  { to: '/pdf', label: 'PDF tools', icon: FileText },
+  { to: '/tools', label: 'Tools', icon: Wrench },
   { to: '/formats', label: 'Formats', icon: LayoutGrid },
   { to: '/privacy', label: 'Privacy', icon: ShieldCheck },
 ];
@@ -21,8 +21,11 @@ const tabClass = (isActive: boolean) =>
     isActive ? 'bg-thread text-mulberry' : 'text-ink-soft active:bg-thread',
   );
 
-/** A pair page is a conversion, so it lights up Convert. */
-const isActive = (to: string, path: string) => (to === '/' ? path === '/' || path.startsWith('/convert/') : path.startsWith(to));
+const TOOL_PATHS = ['/tools', '/pdf', '/image', '/compress', '/compare'];
+
+/** A pair page is a conversion, so it lights up Convert; every tool page lights up Tools. */
+const isActive = (to: string, path: string) =>
+  to === '/' ? path === '/' || path.startsWith('/convert/') : to === '/tools' ? TOOL_PATHS.some((p) => path.startsWith(p)) : path.startsWith(to);
 
 export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -60,7 +63,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <nav aria-label="Footer" className="flex flex-wrap gap-1 text-[0.95rem]">
             <Link className="inline-flex h-11 items-center rounded-full px-3 hover:bg-thread" to="/formats">All formats</Link>
-            <Link className="inline-flex h-11 items-center rounded-full px-3 hover:bg-thread" to="/pdf">PDF tools</Link>
+            <Link className="inline-flex h-11 items-center rounded-full px-3 hover:bg-thread" to="/tools">Tools</Link>
             <Link className="inline-flex h-11 items-center rounded-full px-3 hover:bg-thread" to="/privacy">Privacy</Link>
             <a className="inline-flex h-11 items-center rounded-full px-3 hover:bg-thread" href="https://github.com/imjimil/pdf-saas-portfolio-app">Source code</a>
           </nav>

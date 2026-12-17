@@ -3,7 +3,8 @@ import { Shell } from '../layout/Shell';
 import Home from '../pages/Home';
 import ConvertPair from '../pages/ConvertPair';
 import Formats from '../pages/Formats';
-import PdfTools from '../pages/PdfTools';
+import ActionPage from '../pages/ActionPage';
+import Tools from '../pages/Tools';
 import Privacy from '../pages/Privacy';
 import NotFound from '../pages/NotFound';
 import { UpdatePrompt } from './UpdatePrompt';
@@ -15,7 +16,8 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/convert/:pair" element={<ConvertPair />} />
         <Route path="/formats" element={<Formats />} />
-        <Route path="/pdf" element={<PdfTools />} />
+        <Route path="/pdf" element={<ActionPage page="pdf" />} />
+        <Route path="/tools" element={<Tools />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
