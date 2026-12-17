@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PDFDocument, StandardFonts, degrees } from '@cantoo/pdf-lib';
 
 export const fixture = (name: string) => new URL(`../fixtures/${name}`, import.meta.url).pathname;
@@ -61,4 +62,15 @@ export async function makePdf(sizes: [number, number][], password?: string, rota
   });
   if (password) d.encrypt({ userPassword: password, ownerPassword: password });
   return Buffer.from(await d.save());
+}
+
+/** The text PDF.js finds on each page, as a reader would see it. */
+export async function pdfPageTexts(bytes: Buffer): Promise<string[]> {
+  const doc = await getDocument({ data: new Uint8Array(bytes) } as never).promise;
+  const texts: string[] = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const { items } = await (await doc.getPage(n)).getTextContent();
+    texts.push(items.map((i) => ('str' in i ? i.str : '')).join(' '));
+  }
+  return texts;
 }

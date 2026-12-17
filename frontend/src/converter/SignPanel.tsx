@@ -5,7 +5,7 @@ import type { PanelProps } from './panels';
 import { PagePlacer } from './PagePlacer';
 import { PdfPassword, isPasswordError } from './PageGrid';
 import { SignaturePad } from './SignaturePad';
-import { usePdfThumbs } from './usePdfThumbs';
+import { usePdfPages } from './usePdfPages';
 
 /** The width a new signature box takes, as a fraction of the page. */
 const SIGNATURE_WIDTH = 0.3;
@@ -19,25 +19,9 @@ interface Signature {
 /** Sign: make a signature, then place it on the pages. The result is the `placement` option. */
 export function SignPanel({ files, options, setOption }: PanelProps) {
   const password = options.password as string | undefined;
-  const { thumbs, error } = usePdfThumbs(files[0], password, PAGE_PX);
-  const [sizes, setSizes] = useState<{ width: number; height: number }[]>([]);
+  const { pages, error } = usePdfPages(files[0], password, PAGE_PX);
   const [signature, setSignature] = useState<Signature | null>(null);
   const [boxes, setBoxes] = useState<Box[]>([]);
-
-  // The placer needs each page's shown size up front to keep its aspect ratio.
-  useEffect(() => {
-    let live = true;
-    void Promise.all(thumbs.map((t) => createImageBitmap(new Blob([t.bytes])))).then((bitmaps) => {
-      if (!live) return;
-      setSizes(bitmaps.map(({ width, height }) => ({ width, height })));
-      bitmaps.forEach((b) => b.close());
-    });
-    return () => void (live = false);
-  }, [thumbs]);
-
-  const pageUrls = useMemo(() => thumbs.map((t) => URL.createObjectURL(new Blob([t.bytes], { type: t.mime }))), [thumbs]);
-  useEffect(() => () => pageUrls.forEach(URL.revokeObjectURL), [pageUrls]);
-  const pages = sizes.length === thumbs.length ? pageUrls.map((url, i) => ({ url, ...sizes[i] })) : [];
 
   const signatureUrl = useMemo(() => signature && URL.createObjectURL(new Blob([signature.png.slice()], { type: 'image/png' })), [signature]);
   useEffect(() => () => void (signatureUrl && URL.revokeObjectURL(signatureUrl)), [signatureUrl]);
