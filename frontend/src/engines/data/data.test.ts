@@ -75,3 +75,11 @@ describe('xml output has one root element', () => {
     expect(xml).toMatch(/<root>\s*<rows>/);
   });
 });
+
+describe('large tables', () => {
+  it('a 1,000,000-row csv converts without overflowing the call stack', async () => {
+    const csv = 'n\n' + Array.from({ length: 1_000_000 }, (_, i) => i).join('\n');
+    const [out] = await run({ kind: 'convert', from: 'csv', to: 'tsv', files: [{ name: 'big.csv', bytes: new TextEncoder().encode(csv).buffer }], options: {} }, () => {});
+    expect(new TextDecoder().decode(out.bytes).split('\n').length).toBeGreaterThanOrEqual(1_000_001);
+  }, 30_000);
+});

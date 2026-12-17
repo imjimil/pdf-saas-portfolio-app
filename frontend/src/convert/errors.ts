@@ -31,8 +31,8 @@ export function toConvertError(e: unknown): ConvertError {
   if (e instanceof ConvertError) return e;
   if (e && typeof e === 'object' && 'code' in e && typeof e.code === 'string' && e.code in MESSAGES)
     return new ConvertError(e.code as ErrorCode, (e as { message?: string }).message);
+  // Unexpected errors get the plain message; the engine's own text stays in `cause` for debugging.
   const msg = e instanceof Error ? e.message : String(e);
-  if (e instanceof RangeError || /out of memory|OOM|allocate memory|Array buffer allocation/i.test(msg))
-    return new ConvertError('out-of-memory', msg);
-  return new ConvertError('unknown', msg);
+  const code = e instanceof RangeError || /out of memory|OOM|allocate memory|Array buffer allocation/i.test(msg) ? 'out-of-memory' : 'unknown';
+  return Object.assign(new ConvertError(code), { cause: e });
 }

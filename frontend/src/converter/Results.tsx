@@ -16,7 +16,7 @@ export function Results({ files }: { files: OutputFile[] }) {
   const shareable = useMemo(() => canShare(files.slice(0, 1)), [files]);
   // The convert button just went away: take focus to what replaced it, for keyboard and screen-reader users.
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []); // the cocoon card above shows the moment; keep it in view
   return (
     <section aria-label="Results">
       <h3 ref={heading} tabIndex={-1} className="mb-3 text-lg focus:outline-none">{files.length === 1 ? 'Your file' : `Your ${files.length} files`}</h3>

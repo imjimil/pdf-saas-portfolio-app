@@ -48,7 +48,7 @@ export function readTables(from: string, bytes: ArrayBuffer, header = true): Tab
       const res = Papa.parse<string[]>(text(bytes), { delimiter: from === 'tsv' ? '\t' : '', skipEmptyLines: 'greedy', dynamicTyping: false });
       if (res.errors.some((e) => e.type === 'Quotes')) throw new ConvertError('corrupt', `This ${from.toUpperCase()} has an unclosed quote on row ${res.errors[0].row! + 1}.`);
       const rows = res.data;
-      const width = Math.max(0, ...rows.map((r) => r.length));
+      const width = rows.reduce((w, r) => Math.max(w, r.length), 0); // not Math.max(...rows): WebKit caps argument counts
       const columns = header ? rows.shift() ?? [] : Array.from({ length: width }, (_, i) => `column${i + 1}`);
       return [{ columns, rows: rows.map((r) => r.map((v) => (/^-?\d+(\.\d+)?$/.test(v) && !/^-?0\d/.test(v) ? Number(v) : v))) }];
     }
