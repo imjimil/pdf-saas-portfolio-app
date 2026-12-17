@@ -32,7 +32,7 @@ jobs:
           key: fixtures-${{ hashFiles('frontend/scripts/make-fixtures.mjs') }}
       - run: npm run fixtures
       - run: npx playwright install --with-deps chromium webkit
-      - run: npx playwright test --grep-invert office
+      - run: npx playwright test --project=chromium-desktop --project=webkit-iphone --project=webkit-ipad
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -59,7 +59,7 @@ jobs:
             frontend/public/engines.json
           key: engines-${{ hashFiles('frontend/package-lock.json', 'frontend/scripts/copy-assets.mjs', 'frontend/scripts/office-worker.js') }}
       - run: npx playwright install --with-deps chromium webkit
-      - run: npx playwright test --grep office
+      - run: npx playwright test --project=office-chromium --project=office-iphone --no-deps
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
