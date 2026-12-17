@@ -1,5 +1,5 @@
 import { createPandocInstance, type PandocInstance } from 'pandoc-wasm/core';
-import wasmUrl from 'pandoc-wasm/pandoc.wasm?url';
+import { loadEngineFile } from '../../convert/assets';
 import { ConvertError } from '../../convert/errors';
 import type { InputFile, Job, OutputFile, Progress } from '../../convert/types';
 import { FORMATS, formatByExt } from '../../formats/formats';
@@ -7,9 +7,13 @@ import { pdfToMarkdown } from './pdfToMarkdown';
 
 let instance: Promise<PandocInstance> | undefined;
 const pandoc = () =>
-  (instance ??= fetch(new URL(wasmUrl, self.location.href))
-    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new ConvertError('engine-load-failed'))))
-    .then(createPandocInstance));
+  (instance ??= loadEngineFile('pandoc', 'pandoc.wasm', () => {})
+    .then((b) => b.arrayBuffer())
+    .then(createPandocInstance)
+    .catch((e) => {
+      instance = undefined;
+      throw e;
+    }));
 
 /** Cocoon format id → pandoc reader / writer name, where they differ. */
 const READER: Record<string, string> = { md: 'markdown', txt: 'markdown' };

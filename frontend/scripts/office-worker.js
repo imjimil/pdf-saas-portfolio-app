@@ -1,0 +1,47 @@
+// LibreOffice's worker, wrapped. WebKit can't fetch blob URLs as big as LibreOffice's files (~150 MB),
+// so the gzipped parts are re-joined here from Cache Storage and handed to Emscripten as bytes
+// (Module.wasmBinary / Module.getPreloadedPackage) instead of URLs.
+// The page downloads and caches the parts first, with progress; see src/engines/office/index.ts.
+'use strict';
+importScripts('browser.worker.global.js');
+const PARTS = 'cocoon-parts:';
+const CACHE = 'cocoon-engines-v1'; // same name as src/convert/assets.ts
+const real = self.onmessage;
+
+async function join(spec) {
+  const cache = self.caches ? await caches.open(CACHE).catch(() => null) : null;
+  const blobs = [];
+  for (const u of JSON.parse(spec.slice(PARTS.length))) {
+    const r = (cache && (await cache.match(u))) || (await fetch(u));
+    if (!r.ok) throw new Error(`Couldn't load ${u}`);
+    blobs.push(await r.blob());
+  }
+  return new Response(new Blob(blobs).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+/** The wrapped script assigns self.Module just before loading soffice.js: add the bytes to it. */
+function inject(wasm, data) {
+  let mod;
+  Object.defineProperty(self, 'Module', {
+    configurable: true,
+    get: () => mod,
+    set(v) {
+      if (v && typeof v === 'object' && !v.wasmBinary) {
+        v.wasmBinary = wasm;
+        v.getPreloadedPackage = () => data;
+      }
+      mod = v;
+    },
+  });
+}
+
+self.onmessage = async (e) => {
+  if (e.data && e.data.type === 'init' && String(e.data.sofficeWasm).startsWith(PARTS)) {
+    try {
+      inject(await join(e.data.sofficeWasm), await join(e.data.sofficeData));
+    } catch (err) {
+      return postMessage({ type: 'error', id: e.data.id, error: String(err) });
+    }
+  }
+  return real.call(self, e);
+};

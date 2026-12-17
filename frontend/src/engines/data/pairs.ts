@@ -1,6 +1,8 @@
 import type { OptionField, Pair } from '../../convert/types';
 
 export const TREE = new Set(['json', 'yaml', 'toml', 'xml']);
+// Spreadsheet ↔ spreadsheet goes to the office engine, which keeps styles, merged cells and charts.
+const SHEETS = new Set(['xlsx', 'xls', 'ods']);
 const TABLE_IN = ['csv', 'tsv', 'json', 'ndjson', 'xlsx', 'xls', 'ods', 'html'];
 const TABLE_OUT = ['csv', 'tsv', 'json', 'ndjson', 'xlsx', 'xls', 'ods', 'html', 'md', 'sql'];
 const POPULAR = new Set(['csv>xlsx', 'xlsx>csv', 'json>csv', 'csv>json', 'xlsx>json', 'json>yaml', 'yaml>json']);
@@ -29,7 +31,7 @@ const note = (from: string, to: string) =>
 export const pairs: Pair[] = [
   ...TABLE_IN.flatMap((from) =>
     // html → md belongs to the docs engine, which converts the whole page, not just its tables.
-    TABLE_OUT.filter((to) => to !== from && !(TREE.has(from) && TREE.has(to)) && !(from === 'html' && to === 'md')).map((to) => ({
+    TABLE_OUT.filter((to) => to !== from && !(TREE.has(from) && TREE.has(to)) && !(from === 'html' && to === 'md') && !(SHEETS.has(from) && SHEETS.has(to))).map((to) => ({
       from, to, engine: 'data' as const, maxMB: 100, popular: POPULAR.has(`${from}>${to}`), options: optionsFor(from, to), note: note(from, to),
     })),
   ),

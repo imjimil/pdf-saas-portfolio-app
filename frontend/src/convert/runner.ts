@@ -1,5 +1,6 @@
 import { ConvertError } from './errors';
 import type { EngineId, FromWorker, Job, OutputFile, Progress, ToWorker } from './types';
+import { hostInFrame } from './host';
 
 export interface WorkerLike {
   postMessage(msg: ToWorker, transfer?: Transferable[]): void;
@@ -8,8 +9,13 @@ export interface WorkerLike {
   onerror: ((e: ErrorEvent) => void) | null;
 }
 
-let createWorker = (engine: EngineId): WorkerLike =>
-  new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: engine }) as unknown as WorkerLike;
+/** LibreOffice runs from a hidden frame with its own CSP (see host.ts and engines/office/frame.ts). */
+const IN_FRAME: Partial<Record<EngineId, string>> = { office: '/office-host.html' };
+
+let createWorker = (engine: EngineId): WorkerLike => {
+  const src = IN_FRAME[engine];
+  return src ? hostInFrame(src) : (new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: engine }) as unknown as WorkerLike);
+};
 
 /** Test seam: swap the real module worker for an in-process fake. */
 export function setWorkerFactory(f: (engine: EngineId) => WorkerLike) {
