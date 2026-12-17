@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { Minimize2 } from 'lucide-react';
+import { GitCompare, Minimize2 } from 'lucide-react';
 import { Seo } from '../layout/Seo';
 import { IconTile, ToolGrid, tileClass } from './ToolGrid';
 
@@ -27,6 +27,16 @@ export default function Tools() {
       <section aria-labelledby="image-tools" className="mt-12">
         <h2 id="image-tools" className="mb-5 text-title">Image tools</h2>
         <ToolGrid page="image" />
+      </section>
+      <section aria-labelledby="compare" className="mt-12">
+        <h2 id="compare" className="mb-5 text-title">Compare</h2>
+        <Link to="/compare" className={`${tileClass} sm:max-w-md`}>
+          <IconTile icon={GitCompare} />
+          <span className="min-w-0">
+            <span className="block font-semibold">Compare PDFs</span>
+            <span className="block text-[0.95rem] leading-snug text-ink-soft">See what changed between two versions.</span>
+          </span>
+        </Link>
       </section>
       <p className="mt-12 text-ink-soft">
         Looking to change a file's format instead? <Link className="font-semibold text-mulberry-600 underline" to="/formats">See every format Burrow converts.</Link>
