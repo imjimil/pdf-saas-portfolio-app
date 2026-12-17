@@ -35,12 +35,25 @@ function inject(wasm, data) {
   });
 }
 
+// If LibreOffice aborts while starting (e.g. it can't get memory), the library never answers init:
+// forward the crash so the app shows an error instead of waiting forever.
+let initId = null;
+const crash = (why) => initId !== null && (postMessage({ type: 'error', id: initId, error: String(why) }), (initId = null));
+self.addEventListener('error', (e) => crash(e.message));
+self.addEventListener('unhandledrejection', (e) => crash(e.reason));
+const post = self.postMessage.bind(self);
+self.postMessage = (msg, ...rest) => {
+  if (msg && msg.id === initId && (msg.type === 'ready' || msg.type === 'error')) initId = null;
+  return post(msg, ...rest);
+};
+
 self.onmessage = async (e) => {
+  if (e.data && e.data.type === 'init') initId = e.data.id;
   if (e.data && e.data.type === 'init' && String(e.data.sofficeWasm).startsWith(PARTS)) {
     try {
       inject(await join(e.data.sofficeWasm), await join(e.data.sofficeData));
     } catch (err) {
-      return postMessage({ type: 'error', id: e.data.id, error: String(err) });
+      return crash(err);
     }
   }
   return real.call(self, e);
