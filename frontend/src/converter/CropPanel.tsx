@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { clampBox, type Box } from '../convert/placement';
 import { Chip } from '../ui/Chip';
 import type { PanelProps } from './panels';
@@ -22,13 +22,19 @@ const SHAPES: [id: string, label: string, ratio?: number][] = [
 /** Crop: one box over the image as the browser shows it (EXIF rotation applied, as the engine does too). */
 export function CropPanel({ files, options, setOption }: PanelProps) {
   const file = files[0];
-  const url = useMemo(() => URL.createObjectURL(file), [file]);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  const [url, setUrl] = useState<string>();
+  // Made and revoked in one effect, so StrictMode's dev remount doesn't leave a revoked URL behind.
+  useEffect(() => {
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
   const [size, setSize] = useState<{ width: number; height: number }>();
   const [boxes, setBoxes] = useState<Box[]>(() => (options.box ? [options.box as Box] : [START]));
   const [shape, setShape] = useState(() => String(options.cropShape ?? 'free'));
 
   useEffect(() => {
+    if (!url) return;
     let live = true;
     const img = new Image();
     img.src = url;

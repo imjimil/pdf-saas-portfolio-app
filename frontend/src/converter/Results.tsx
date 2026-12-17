@@ -1,14 +1,19 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Share2 } from 'lucide-react';
 import type { OutputFile } from '../convert/types';
 import { buttonClass } from '../ui/Button';
 import { canShare, shareFiles } from './share';
 import { formatSize } from './FileList';
 
-export function useObjectUrls(files: OutputFile[]) {
-  const urls = useMemo(() => files.map((f) => URL.createObjectURL(new Blob([f.bytes], { type: f.mime }))), [files]);
-  useEffect(() => () => urls.forEach(URL.revokeObjectURL), [urls]);
-  return urls;
+/** Object URLs for files, made and revoked inside one effect: StrictMode's dev remount then gets fresh URLs instead of revoked ones. */
+export function useObjectUrls(files: OutputFile[]): (string | undefined)[] {
+  const [made, setMade] = useState<{ files: OutputFile[]; urls: string[] }>();
+  useEffect(() => {
+    const urls = files.map((f) => URL.createObjectURL(new Blob([f.bytes], { type: f.mime })));
+    setMade({ files, urls });
+    return () => urls.forEach(URL.revokeObjectURL);
+  }, [files]);
+  return made?.files === files ? made.urls : [];
 }
 
 /** The size line: just the size, or "before → after (−NN%)" for tools that show a saving. */

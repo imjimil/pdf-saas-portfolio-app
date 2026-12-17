@@ -157,7 +157,7 @@ function Results({ done }: { done: Done }) {
               {p.b !== null && (
                 <div className="relative">
                   <img src={urls.b[p.b - 1]} alt={`Changed page ${p.b}`} loading="lazy" className="w-full rounded-chip border border-thread" />
-                  {p.a !== null && <Overlay original={urls.a[p.a - 1]} changed={urls.b[p.b - 1]} />}
+                  {p.a !== null && urls.a[p.a - 1] && urls.b[p.b - 1] && <Overlay original={urls.a[p.a - 1]!} changed={urls.b[p.b - 1]!} />}
                 </div>
               )}
             </div>
