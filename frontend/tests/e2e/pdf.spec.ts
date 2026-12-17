@@ -101,3 +101,11 @@ test('compress balanced shrinks a photo-heavy pdf in the browser', async ({ page
   expect(bytes.length).toBeLessThan(input.length);
   expect((await PDFDocument.load(bytes)).getPageCount()).toBe(3);
 });
+
+test('a one-file tool with two PDFs says so and keeps Convert disabled', async ({ page }) => {
+  await page.goto('/');
+  await addFiles(page, [file('a.pdf', await pdf([[300, 400]])), file('b.pdf', await pdf([[300, 400]]))]);
+  await page.getByRole('button', { name: 'Organize pages' }).click();
+  await expect(page.getByText('Organize pages works on one file at a time. Remove the others, or pick a different tool.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^convert/i })).toBeDisabled();
+});

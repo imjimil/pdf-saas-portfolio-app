@@ -17,7 +17,7 @@ import { FileList } from './FileList';
 import { TargetPicker } from './TargetPicker';
 import { OptionsForm, withDefaults } from './OptionsForm';
 import { Results } from './Results';
-import { PageGrid } from './PageGrid';
+import { PANELS } from './panels';
 import { EngineDownload, autoConfirmDownload } from './EngineDownload';
 import { engineDownloadMB, isEngineCached } from '../convert/assets';
 import { initialState, reducer, type Group } from './state';
@@ -37,6 +37,12 @@ function resolve(g: Group) {
   const p = findPair(g.from, g.target);
   return p && { kind: 'pair' as const, pair: p, options: p.options ?? [], note: p.note, maxMB: p.maxMB };
 }
+
+/** The interactive panel a group's chosen action shows, if any. */
+const panelOf = (g: Group) => {
+  const r = resolve(g);
+  return r?.kind === 'action' && r.action.panel ? PANELS[r.action.panel] : undefined;
+};
 
 /** Engines with a big one-time download, asked about before first use. */
 const DOWNLOADED = new Set(['office']);
@@ -196,9 +202,11 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
   const fromExt = groups.length ? groups.map((g) => (g.from === 'unknown' ? '?' : dotExt(g.from))).slice(0, 2).join(' ') : undefined;
   const untargeted = groups.filter((g) => g.from !== 'unknown' && !g.target);
   const tooMany = todo.filter((g) => { const r = resolve(g); return r?.kind === 'action' && r.action.single && g.files.length > 1; });
-  // Organize needs its pages loaded (and opened, if protected) before there's anything to apply.
-  const unorganized = todo.some((g) => g.target === 'action:organize' && !g.options.layout);
-  const onLayout = (from: string) => (layout: unknown) => dispatch({ type: 'setOption', from, key: 'layout', value: layout });
+  // A panel (e.g. Organize's page grid) must have produced its result before there's anything to apply.
+  const incomplete = todo.some((g) => {
+    const panel = panelOf(g);
+    return !!panel && g.options[panel.requires] == null;
+  });
 
   const optionsBody = withOptions.map((g) => (
     <div key={g.from} className="flex flex-col gap-3">
@@ -221,7 +229,7 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
           </Button>
         )}
         {stage === 'ready' && (
-          <Button size="lg" className="flex-1" disabled={!fileCount || tooMany.length > 0 || unorganized} onClick={convert}>
+          <Button size="lg" className="flex-1" disabled={!fileCount || tooMany.length > 0 || incomplete} onClick={convert}>
             {fileCount > 1 ? `Convert ${fileCount} files` : 'Convert'}
           </Button>
         )}
@@ -260,6 +268,16 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
     );
   };
 
+  const panelPart = (g: Group) => {
+    const r = resolve(g);
+    const panel = panelOf(g);
+    if (r?.kind !== 'action' || !panel) return null;
+    const { action } = r;
+    if (action.single && g.files.length > 1)
+      return <p className="text-ink-soft">{action.label} works on one file at a time. Remove the others, or pick a different tool.</p>;
+    return <panel.component files={g.files} options={g.options} setOption={(key, value) => dispatch({ type: 'setOption', from: g.from, key, value })} />;
+  };
+
   const settingsPart = (g: Group) => {
     const err = state.error?.from === g.from ? state.error : undefined;
     const needsPassword = err && (err.code === 'password-required' || err.code === 'wrong-password');
@@ -276,17 +294,7 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
             </fieldset>
           )
         )}
-        {g.target === 'action:organize' && stage === 'ready' &&
-          (g.files.length > 1 ? (
-            <p className="text-ink-soft">Organize works on one PDF at a time. Remove the others, or pick a different action.</p>
-          ) : (
-            <PageGrid
-              file={g.files[0]}
-              password={g.options.password as string | undefined}
-              onPassword={(value) => dispatch({ type: 'setOption', from: g.from, key: 'password', value })}
-              onChange={onLayout(g.from)}
-            />
-          ))}
+        {stage === 'ready' && panelPart(g)}
         {err && err.code !== 'cancelled' && (
           <div role="alert" className="rounded-chip border border-ember/40 p-4 text-ember">
             <p className="font-semibold">{err.code === 'unknown' ? messageFor('unknown') : err.message}</p>
