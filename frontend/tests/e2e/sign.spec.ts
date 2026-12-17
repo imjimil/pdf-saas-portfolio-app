@@ -13,7 +13,7 @@ test('type a signature, tap the page, get a signed pdf', async ({ page }) => {
   await page.getByRole('radio', { name: 'Type' }).check();
   await page.getByLabel('Your name').fill('Ada Lovelace');
   await expect(page.getByText('Tap the page where your signature goes.')).toBeVisible();
-  await page.getByRole('img', { name: 'Page 1' }).click();
+  await page.getByRole('img', { name: 'Page 1', exact: true }).click();
   await expectNoSeriousA11y(page);
   await page.getByTestId('run').click();
   const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download lease \(signed\)\.pdf/i }).click());
@@ -52,7 +52,7 @@ test('remember the signature, then forget it', async ({ page }) => {
 test('the page to sign sits in the main column, not the sidebar', async ({ page }) => {
   await page.goto('/pdf?action=sign');
   await addFiles(page, [await pdfFile('wide.pdf')]);
-  const stage = page.getByRole('img', { name: 'Page 1' });
+  const stage = page.getByRole('img', { name: 'Page 1', exact: true });
   await expect(stage).toBeVisible();
   await expect(page.getByTestId('run')).toHaveText('Sign PDF');
   const vw = page.viewportSize()!.width;

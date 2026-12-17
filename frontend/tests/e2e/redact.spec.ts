@@ -40,7 +40,7 @@ test('no matches leaves the boxes alone', async ({ page }) => {
 test('tap to mark an area, then redact', async ({ page }) => {
   await page.goto('/pdf?action=redact');
   await addFiles(page, [await letter()]);
-  await page.getByRole('img', { name: 'Page 1' }).click({ position: { x: 60, y: 60 } });
+  await page.getByRole('img', { name: 'Page 1', exact: true }).click({ position: { x: 60, y: 60 } });
   await page.getByTestId('run').click();
   const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download letter \(redacted\)\.pdf/i }).click());
   const [first] = await pdfPageTexts(bytes);
