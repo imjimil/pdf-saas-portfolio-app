@@ -172,7 +172,8 @@ test('every image action produces a valid image', async ({ page }) => {
       },
       { action, options, jpg },
     );
-  const ids = await page.evaluate(() => window.__burrow!.ACTIONS.filter((a) => a.accepts.includes('jpg')).map((a) => a.id));
+  // The AI tools need their models and write PNG: ai.spec.ts covers them.
+  const ids = await page.evaluate(() => window.__burrow!.ACTIONS.filter((a) => a.accepts.includes('jpg') && a.engine !== 'ai').map((a) => a.id));
   expect(ids.length).toBeGreaterThan(0);
   const done: string[] = [];
   for (const id of ids) {
