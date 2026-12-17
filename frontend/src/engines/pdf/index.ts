@@ -1,7 +1,8 @@
 import { ConvertError } from '../../convert/errors';
 import { OUTPUT_BUDGET, outputBudget } from '../../convert/budget';
+import type { Box } from '../../convert/placement';
 import type { InputFile, Job, Options, OutputFile, Progress } from '../../convert/types';
-import { compress, imagesToPdf, merge, openPdf, organize, pageNumbers, parseRanges, protect, saveBytes, split, watermark, type PageSpec } from './ops';
+import { compress, imagesToPdf, merge, openPdf, organize, pageNumbers, parseRanges, protect, saveBytes, signPdf, split, watermark, type PageSpec } from './ops';
 import { extractText, openPdfJs, reencodeJpeg, renderPage } from './render';
 
 const PDF = 'application/pdf';
@@ -90,6 +91,12 @@ async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress)
     case 'organize': {
       const layout = (o.layout as PageSpec[] | undefined) ?? doc.getPageIndices().map((index) => ({ index, rotate: 0 }));
       return [await pdfOut(`${name}.pdf`, saveBytes(await organize(doc, layout)))];
+    }
+    case 'sign': {
+      const placement = o.placement as { png: ArrayLike<number>; boxes: Box[] } | undefined;
+      if (!placement) throw new ConvertError('unsupported', 'Place your signature on the page first.');
+      await signPdf(doc, Uint8Array.from(placement.png), placement.boxes);
+      return [await pdfOut(`${name} (signed).pdf`, saveBytes(doc))];
     }
     case 'compress':
     {

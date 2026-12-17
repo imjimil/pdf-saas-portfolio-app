@@ -1,15 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { unzipSync } from 'fflate';
-import { addFiles, downloadBytes, expectNoSeriousA11y } from './helpers';
+import { addFiles, downloadBytes, expectNoSeriousA11y, makePdf as pdf } from './helpers';
 
-async function pdf(sizes: [number, number][], password?: string) {
-  const d = await PDFDocument.create();
-  const font = await d.embedFont(StandardFonts.Helvetica);
-  sizes.forEach(([w, h], i) => d.addPage([w, h]).drawText(`Page ${i + 1}`, { x: 20, y: h - 40, size: 18, font }));
-  if (password) d.encrypt({ userPassword: password, ownerPassword: password });
-  return Buffer.from(await d.save());
-}
 const file = (name: string, buffer: Buffer) => ({ name, mimeType: 'application/pdf', buffer });
 
 test('encrypted pdf prompts for password then converts', async ({ page }) => {

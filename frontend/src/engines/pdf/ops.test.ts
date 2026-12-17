@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { PDFDocument } from '@cantoo/pdf-lib';
-import { openPdf, merge, split, organize, protect, watermark, pageNumbers, compress, imagesToPdf, saveBytes } from './ops';
+import { PDFDict, PDFDocument, PDFName, degrees } from '@cantoo/pdf-lib';
+import { openPdf, merge, split, organize, protect, watermark, pageNumbers, compress, imagesToPdf, saveBytes, signPdf } from './ops';
 
 const jpg = new Uint8Array(readFileSync(new URL('../../../tests/fixtures/photo.jpg', import.meta.url)));
 const tinyJpg = new Uint8Array(readFileSync(new URL('../../../tests/fixtures/sample.jpg', import.meta.url)));
@@ -135,5 +135,18 @@ describe('real-world PDFs and photos', () => {
       const a4 = await imagesToPdf([{ bytes: withOrientation(jpg, o), type: 'jpg' }], { pageSize: 'a4', margin: 24 });
       expect(a4.getPage(0).getSize().height).toBeGreaterThan(a4.getPage(0).getSize().width);
     }
+  });
+});
+
+const ONE_PX_PNG = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
+
+describe('signPdf', () => {
+  it('draws the signature on the chosen pages, rotated pages included', async () => {
+    const doc = await openPdf(await make(2));
+    doc.getPage(1).setRotation(degrees(90));
+    await signPdf(doc, ONE_PX_PNG, [{ page: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.1 }, { page: 1, x: 0.5, y: 0.5, w: 0.2, h: 0.2 }]);
+    const xobjects = (i: number) => doc.getPage(i).node.Resources()?.lookupMaybe(PDFName.of('XObject'), PDFDict)?.keys().length ?? 0;
+    expect([xobjects(0), xobjects(1)]).toEqual([1, 1]); // one image on each signed page
+    await expect(signPdf(doc, ONE_PX_PNG, [])).rejects.toMatchObject({ code: 'unsupported' });
   });
 });

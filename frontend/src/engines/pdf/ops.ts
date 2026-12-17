@@ -1,5 +1,6 @@
 import { PDFDocument, PDFName, PDFNumber, PDFRawStream, StandardFonts, degrees, rgb, type PDFPage } from '@cantoo/pdf-lib';
 import { ConvertError } from '../../convert/errors';
+import { imagePlacement, normRotation, toUserSpace, type Box } from '../../convert/placement';
 
 const MIN_PASSWORD = 4;
 
@@ -226,4 +227,17 @@ export async function imagesToPdf(images: { bytes: Uint8Array; type: 'jpg' | 'pn
     else page.drawImage(e, { x, y, width: w, height: h });
   }
   return doc;
+}
+
+/** Draws a signature picture in each box. Boxes are fractions of the page as shown, so any /Rotate or CropBox lands right. */
+export async function signPdf(doc: PDFDocument, png: Uint8Array, boxes: Box[]): Promise<void> {
+  if (!boxes.length) throw new ConvertError('unsupported', 'Place your signature on the page first.');
+  const image = await doc.embedPng(png);
+  for (const b of boxes) {
+    const page = doc.getPage(b.page);
+    const cb = page.getCropBox();
+    const rotate = normRotation(page.getRotation().angle);
+    const place = imagePlacement(toUserSpace(b, { view: [cb.x, cb.y, cb.x + cb.width, cb.y + cb.height], rotate }), rotate);
+    page.drawImage(image, { ...place, rotate: degrees(place.rotate) });
+  }
 }

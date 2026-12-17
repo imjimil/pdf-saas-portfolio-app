@@ -32,6 +32,7 @@ export const actions: Action[] = [
     ],
   },
   { id: 'organize', label: 'Organize pages', summary: 'Reorder, rotate or delete pages.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', panel: 'pages', single: true, maxMB: MAX },
+  { id: 'sign', label: 'Sign', summary: 'Add your signature anywhere on the page.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', single: true, panel: 'place', maxMB: MAX },
   {
     id: 'compress', label: 'Compress', summary: 'Make the file smaller.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', showSaving: true, maxMB: MAX,
     options: [{

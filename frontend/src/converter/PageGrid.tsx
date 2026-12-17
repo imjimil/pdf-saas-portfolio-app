@@ -1,53 +1,43 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, RotateCw, Trash2, Undo2 } from 'lucide-react';
-import { runJob } from '../convert/runner';
-import { toConvertError } from '../convert/errors';
 import type { PageSpec } from '../engines/pdf/ops';
 import { Mark } from '../brand/Logo';
 import { Button } from '../ui/Button';
 import { useObjectUrls } from './Results';
-import type { OutputFile } from '../convert/types';
+import { usePdfThumbs } from './usePdfThumbs';
 
 const btn = 'grid size-11 cursor-pointer place-items-center rounded-full bg-surface/90 text-mulberry hover:bg-thread disabled:opacity-30';
 
+/** Asks for a PDF's password; shows the engine's message ("password-protected" or "didn't work"). */
+export function PdfPassword({ error, initial, onSubmit }: { error: { code: string; message: string }; initial?: string; onSubmit: (password: string) => void }) {
+  const [typed, setTyped] = useState(initial ?? '');
+  return (
+    <form className="flex flex-col gap-3" onSubmit={(e) => (e.preventDefault(), typed && onSubmit(typed))}>
+      <p className={error.code === 'wrong-password' ? 'text-ember' : 'text-ink-soft'}>{error.message}</p>
+      <label className="flex flex-col gap-1.5 font-semibold">
+        Password
+        <input type="password" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className="h-12 rounded-[0.875rem] border border-thread bg-silk px-4 font-normal text-mulberry" />
+      </label>
+      <Button type="submit" disabled={!typed}>Open PDF</Button>
+    </form>
+  );
+}
+
+export const isPasswordError = (error?: { code: string }) => error?.code === 'password-required' || error?.code === 'wrong-password';
+
 /** Reorder, rotate and delete pages with buttons (no drag required). */
 export function PageGrid({ file, password, onPassword, onChange }: { file: File; password?: string; onPassword: (password: string) => void; onChange: (layout: PageSpec[]) => void }) {
-  const [thumbs, setThumbs] = useState<OutputFile[]>([]);
-  const [error, setError] = useState<{ code: string; message: string }>();
-  const [typed, setTyped] = useState(password ?? '');
+  const { thumbs, error } = usePdfThumbs(file, password, 220);
   const [layout, setLayout] = useState<PageSpec[]>([]);
   const urls = useObjectUrls(thumbs);
 
-  useEffect(() => {
-    let live = true;
-    setError(undefined);
-    file.arrayBuffer().then((bytes) =>
-      runJob('pdf', { kind: 'action', action: 'thumbnails', from: 'pdf', files: [{ name: file.name, bytes }], options: { password, maxPx: 220 } }, () => {})
-        .then((t) => {
-          if (!live) return;
-          setThumbs(t);
-          setLayout(t.map((_, index) => ({ index, rotate: 0 })));
-        })
-        .catch((e) => live && setError(toConvertError(e))),
-    );
-    return () => void (live = false);
-  }, [file, password]);
+  useEffect(() => setLayout(thumbs.map((_, index) => ({ index, rotate: 0 }))), [thumbs]);
 
   const report = useRef(onChange);
   report.current = onChange;
   useEffect(() => void (layout.length && report.current(layout)), [layout]);
 
-  if (error?.code === 'password-required' || error?.code === 'wrong-password')
-    return (
-      <form className="flex flex-col gap-3" onSubmit={(e) => (e.preventDefault(), typed && onPassword(typed))}>
-        <p className={error.code === 'wrong-password' ? 'text-ember' : 'text-ink-soft'}>{error.message}</p>
-        <label className="flex flex-col gap-1.5 font-semibold">
-          Password
-          <input type="password" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className="h-12 rounded-[0.875rem] border border-thread bg-silk px-4 font-normal text-mulberry" />
-        </label>
-        <Button type="submit" disabled={!typed}>Open PDF</Button>
-      </form>
-    );
+  if (isPasswordError(error)) return <PdfPassword error={error!} initial={password} onSubmit={onPassword} />;
   if (error) return <p className="text-ember">{error.message}</p>;
   if (!thumbs.length)
     return (

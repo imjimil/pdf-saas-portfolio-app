@@ -62,7 +62,7 @@ describe('action registry', () => {
     }
   });
   it('PDF actions are listed on the PDF page in their original order', () => {
-    expect(actionsFor('pdf').map((a) => a.id)).toEqual(['merge', 'split', 'organize', 'compress', 'protect', 'unlock', 'watermark', 'page-numbers']);
+    expect(actionsFor('pdf').map((a) => a.id)).toEqual(['merge', 'split', 'organize', 'sign', 'compress', 'protect', 'unlock', 'watermark', 'page-numbers']);
     expect(actionsFor('pdf').every((a) => a.engine === 'pdf' && a.page === 'pdf')).toBe(true);
     expect(findAction('organize')?.panel).toBe('pages');
   });

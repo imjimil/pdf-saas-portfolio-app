@@ -106,6 +106,8 @@ test('every slice together covers every pair', async ({ page }) => {
   expect(pairs.filter((p) => !SLICES.some(([, pick]) => pick(p)))).toEqual([]);
 });
 
+const ONE_PX_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+
 test('every PDF action produces a valid PDF', async ({ page }) => {
   test.setTimeout(120_000);
   await ready(page);
@@ -132,6 +134,7 @@ test('every PDF action produces a valid PDF', async ({ page }) => {
     merge: [{}, [pdf, pdf]],
     split: [{ mode: 'every-page' }],
     organize: [{ layout: [{ index: 0, rotate: 90 }] }],
+    sign: [{ placement: { png: [...ONE_PX_PNG], boxes: [{ page: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.1 }] } }],
     compress: [{}],
     protect: [{ newPassword: 'matrix-pw' }],
     watermark: [{}],

@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { Options } from '../convert/types';
 import type { PageSpec } from '../engines/pdf/ops';
 import { PageGrid } from './PageGrid';
+import { SignPanel } from './SignPanel';
 
 export interface PanelProps {
   files: File[];
@@ -29,4 +30,5 @@ function OrganizePanel({ files, options, setOption }: PanelProps) {
 /** Interactive panels that tools (Action.panel) show under the target picker. */
 export const PANELS: Record<string, Panel> = {
   pages: { component: OrganizePanel, requires: 'layout' },
+  place: { component: SignPanel, requires: 'placement' },
 };
