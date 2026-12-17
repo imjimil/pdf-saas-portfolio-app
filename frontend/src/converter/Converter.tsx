@@ -234,6 +234,12 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
   const untargeted = groups.filter((g) => g.from !== 'unknown' && !g.target);
   const tooMany = todo.filter((g) => { const r = resolve(g); return r?.kind === 'action' && r.action.single && g.files.length > 1; });
   // A panel (e.g. Organize's page grid) must have produced its result before there's anything to apply.
+  // The run button names the job: "Sign PDF", "Compress 4 files"; a mix of jobs is a plain "Convert".
+  const verbs = new Set(todo.map((g) => { const r = resolve(g); return r?.kind === 'action' ? (r.action.cta ?? r.action.label) : 'Convert'; }));
+  const verb = verbs.size === 1 ? [...verbs][0] : 'Convert';
+  const runLabel = fileCount > 1 ? `${verb} ${fileCount} files` : verb;
+  const isTool = first?.kind === 'action';
+  const hasPanel = todo.some((g) => !!panelOf(g));
   const incomplete = todo.some((g) => {
     const panel = panelOf(g);
     return !!panel && g.options[panel.requires] == null;
@@ -260,8 +266,8 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
           </Button>
         )}
         {stage === 'ready' && (
-          <Button size="lg" className="flex-1" disabled={!fileCount || tooMany.length > 0 || incomplete} onClick={convert}>
-            {fileCount > 1 ? `Convert ${fileCount} files` : 'Convert'}
+          <Button size="lg" className="flex-1" data-testid="run" disabled={!fileCount || tooMany.length > 0 || incomplete} onClick={convert}>
+            {runLabel}
           </Button>
         )}
         {stage === 'running' && (
@@ -277,7 +283,7 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
               </Button>
             )}
             <Button size="lg" variant={state.results.length > 1 ? 'secondary' : 'primary'} className={state.results.length > 1 ? '' : 'flex-1'} onClick={() => dispatch({ type: 'reset' })}>
-              <RotateCcw className="size-4" aria-hidden /> {state.results.length > 1 ? 'Start over' : 'Convert another file'}
+              <RotateCcw className="size-4" aria-hidden /> {state.results.length > 1 || isTool ? 'Start over' : 'Convert another file'}
             </Button>
           </>
         )}
@@ -299,14 +305,29 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
     );
   };
 
+  /**
+   * A tool's own controls (signature, page marks, form). Always in the main column, under a key that doesn't change
+   * with the screen width, and kept mounted (but inert) while running: a failed run comes back to the work as it was.
+   */
   const panelPart = (g: Group) => {
     const r = resolve(g);
     const panel = panelOf(g);
-    if (r?.kind !== 'action' || !panel) return null;
+    if (r?.kind !== 'action' || !panel || stage === 'done') return null;
     const { action } = r;
-    if (action.single && g.files.length > 1)
-      return <p className="text-ink-soft">{action.label} works on one file at a time. Remove the others, or pick a different tool.</p>;
-    return <panel.component files={g.files} options={g.options} setOption={(key, value) => dispatch({ type: 'setOption', from: g.from, key, value })} />;
+    return (
+      <section
+        key={'p' + g.from + action.id}
+        aria-label={action.label}
+        inert={stage === 'running'}
+        className={cn('rounded-panel border border-thread bg-surface p-4 shadow-panel transition-opacity sm:p-6 dark:shadow-none', stage === 'running' && 'opacity-60')}
+      >
+        {action.single && g.files.length > 1 ? (
+          <p className="text-ink-soft">{action.label} works on one file at a time. Remove the others, or pick a different tool.</p>
+        ) : (
+          <panel.component files={g.files} options={g.options} setOption={(key, value) => dispatch({ type: 'setOption', from: g.from, key, value })} />
+        )}
+      </section>
+    );
   };
 
   const settingsPart = (g: Group) => {
@@ -321,11 +342,10 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
         ) : (
           stage !== 'done' && (
             <fieldset disabled={stage === 'running'} className="contents">
-              <TargetPicker group={g} onPick={(target) => dispatch({ type: 'setTarget', from: g.from, target })} />
+              <TargetPicker group={g} toolsFirst={initialAction !== undefined} onPick={(target) => dispatch({ type: 'setTarget', from: g.from, target })} />
             </fieldset>
           )
         )}
-        {stage === 'ready' && panelPart(g)}
         {err && err.code !== 'cancelled' && (
           <div role="alert" className="rounded-chip border border-ember/40 p-4 text-ember">
             <p className="font-semibold">{err.code === 'unknown' ? messageFor('unknown') : err.message}</p>
@@ -345,23 +365,17 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
     <div className={cn('grid gap-6', groups.length > 0 && 'md:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]', !wide && stage !== 'empty' && 'pb-40')}>
       {download && <EngineDownload purpose={download.purpose} sizeMB={download.mb} onConfirm={() => download.answer(true)} onCancel={() => download.answer(false)} />}
       <div className="flex min-w-0 flex-col gap-5">
-        <DropZone stage={stage} fromExt={fromExt} toExt={toExt} progress={progress} label={state.label} dragging={dragging} hint={hint} onFiles={addFiles} pickerRef={pickerRef} />
+        <DropZone stage={stage} compact={hasPanel && stage !== 'done'} fromExt={fromExt} toExt={toExt} progress={progress} label={state.label ?? (isTool ? 'Working' : undefined)} dragging={dragging} hint={hint} onFiles={addFiles} pickerRef={pickerRef} />
         {stage === 'done' ? (
           <Results files={state.results} />
-        ) : wide ? (
-          groups.map(filesPart)
         ) : (
-          groups.map((g) => (
-            <div key={g.from} className="flex flex-col gap-4">
-              {filesPart(g)}
-              {settingsPart(g)}
-            </div>
-          ))
+          // One flat, keyed list: a panel keeps its place (and its state) when the layout switches at the breakpoint.
+          groups.flatMap((g) => [filesPart(g), !wide && settingsPart(g), panelPart(g)])
         )}
       </div>
 
       {groups.length > 0 && (
-        <aside className="flex flex-col gap-6" aria-label="Conversion settings">
+        <aside className={cn('flex flex-col gap-6', wide && 'md:sticky md:top-20 md:max-h-[calc(100dvh-6rem)] md:self-start md:overflow-y-auto md:overscroll-contain md:p-1 md:-m-1')} aria-label="Conversion settings">
           {wide && stage !== 'done' && groups.map(settingsPart)}
           {wide && stage === 'ready' && withOptions.length > 0 && (
             <Sheet open onClose={() => {}} title="Options">{optionsBody}</Sheet>

@@ -61,9 +61,34 @@ export function imagePlacement(r: Rect, rotate: Rotation): { x: number; y: numbe
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/** Keeps a box inside the page with each side at least `min` of it. */
-export function clampBox(b: Box, min = 0.02): Box {
-  const w = clamp(b.w, min, 1);
-  const h = clamp(b.h, min, 1);
+/**
+ * Keeps a box inside the page with each side at least `min` of it. With `aspect` (w ÷ h, both as page fractions)
+ * the box keeps that shape: both sides grow or shrink together, so a signature or a fixed-ratio crop never stretches.
+ */
+export function clampBox(b: Box, min = 0.02, aspect?: number): Box {
+  let w: number;
+  let h: number;
+  if (aspect && aspect > 0) {
+    // w ≤ 1 and h = w / aspect ≤ 1; both at least `min` when the shape allows it.
+    const hi = Math.min(1, aspect);
+    w = clamp(b.w, Math.min(hi, Math.max(min, min * aspect)), hi);
+    h = w / aspect;
+  } else {
+    w = clamp(b.w, min, 1);
+    h = clamp(b.h, min, 1);
+  }
   return { page: b.page, x: clamp(b.x, 0, 1 - w), y: clamp(b.y, 0, 1 - h), w, h };
+}
+
+/** The largest box of the picture's shape (`aspect` = width ÷ height in pixels) centred inside `b`, on a page shown `pageW` × `pageH`. */
+export function containBox(b: Box, aspect: number, pageW: number, pageH: number): Box {
+  const bw = b.w * pageW;
+  const bh = b.h * pageH;
+  if (!(aspect > 0) || !(bw > 0) || !(bh > 0)) return b;
+  if (bw / bh > aspect) {
+    const w = (bh * aspect) / pageW;
+    return { ...b, x: b.x + (b.w - w) / 2, w };
+  }
+  const h = bw / aspect / pageH;
+  return { ...b, y: b.y + (b.h - h) / 2, h };
 }

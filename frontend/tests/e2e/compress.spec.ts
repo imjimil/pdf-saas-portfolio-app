@@ -19,7 +19,7 @@ test('a Word file gets smaller and keeps its text untouched', async ({ page }) =
   await page.goto('/');
   await addFiles(page, [{ name: 'report.docx', mimeType: '', buffer: input }]);
   await page.getByRole('button', { name: 'Compress' }).click();
-  await page.getByRole('button', { name: /^convert/i }).click();
+  await page.getByTestId('run').click();
   const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download report \(compressed\)\.docx/i }).click());
   expect(bytes.length).toBeLessThan(input.length);
   const before = unzipSync(input), after = unzipSync(bytes);
@@ -33,7 +33,7 @@ test('a Word file with nothing to shrink comes back as it was', async ({ page })
   await page.goto('/');
   await addFiles(page, ['sample.docx']);
   await page.getByRole('button', { name: 'Compress' }).click();
-  await page.getByRole('button', { name: /^convert/i }).click();
+  await page.getByTestId('run').click();
   await expect(page.getByText(/Already small, kept as is/)).toBeVisible();
   const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download sample \(compressed\)\.docx/i }).click());
   expect(Buffer.compare(bytes, input)).toBe(0);
@@ -42,7 +42,7 @@ test('a Word file with nothing to shrink comes back as it was', async ({ page })
 test('a mixed batch compresses in one go and zips', async ({ page }) => {
   await page.goto('/compress');
   await addFiles(page, ['photo.jpg', { name: 'report.docx', mimeType: '', buffer: heavyDocx() }, 'sample.pdf']);
-  await page.getByRole('button', { name: /^convert 3 files/i }).click();
+  await page.getByRole('button', { name: /^compress 3 files/i }).click();
   await expect(page.getByText(/→/)).toHaveCount(3);
   const { bytes } = await downloadBytes(page, () => page.getByRole('button', { name: /download all/i }).click());
   expect(Object.keys(unzipSync(bytes)).sort()).toEqual(['photo (compressed).jpg', 'report (compressed).docx', 'sample (compressed).pdf']);

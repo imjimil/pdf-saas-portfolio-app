@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { cutoutInput, maskToRgba, rgbInput, rgbOutput, tiles, mergeAlpha, hasAlpha, checkUpscale } from './tensor';
+import { cutoutInput, maskToRgba, rgbInput, rgbOutput, tiles, mergeAlpha, multiplyAlpha, hasAlpha, isAnimatedGif, checkUpscale } from './tensor';
 
 const px = (...rgba: number[]) => new Uint8ClampedArray(rgba);
 
@@ -29,6 +29,16 @@ describe('tiles', () => {
 });
 
 describe('alpha and limits', () => {
+  it('multiplyAlpha keeps clear pixels clear and scales the rest', () => {
+    expect([...multiplyAlpha(px(1, 2, 3, 0), px(9, 9, 9, 255))]).toEqual([1, 2, 3, 0]);
+    expect([...multiplyAlpha(px(1, 2, 3, 255), px(9, 9, 9, 51))]).toEqual([1, 2, 3, 51]);
+    expect([...multiplyAlpha(px(1, 2, 3, 128), px(9, 9, 9, 128))]).toEqual([1, 2, 3, 64]);
+  });
+  it('isAnimatedGif counts frames', () => {
+    const frame = [0x21, 0xf9, 0x04, 0, 0, 0, 0, 0x00, 0x2c, 0, 0];
+    const gif = (n: number) => new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, ...Array.from({ length: n }, () => frame).flat(), 0x3b]);
+    expect([isAnimatedGif(gif(1)), isAnimatedGif(gif(3)), isAnimatedGif(new Uint8Array([1, 2, 3]))]).toEqual([false, true, false]);
+  });
   it('mergeAlpha and hasAlpha', () => {
     expect([...mergeAlpha(px(1, 2, 3, 255), px(9, 9, 9, 40))]).toEqual([1, 2, 3, 40]);
     expect([hasAlpha(px(0, 0, 0, 255)), hasAlpha(px(0, 0, 0, 254))]).toEqual([false, true]);

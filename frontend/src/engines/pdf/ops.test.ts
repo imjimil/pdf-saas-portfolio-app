@@ -149,6 +149,20 @@ describe('signPdf', () => {
     expect([xobjects(0), xobjects(1)]).toEqual([1, 1]); // one image on each signed page
     await expect(signPdf(doc, ONE_PX_PNG, [])).rejects.toMatchObject({ code: 'unsupported' });
   });
+  it('fits the signature inside a box of another shape instead of stretching it', async () => {
+    const doc = await openPdf(await make(1)); // 200 × 300
+    // A square 1 px picture in a box 100 pt wide and 30 pt tall: drawn 30 × 30, centred.
+    const page = doc.getPage(0);
+    const calls: { x?: number; y?: number; width?: number; height?: number }[] = [];
+    const draw = page.drawImage.bind(page);
+    page.drawImage = (img, o) => (calls.push(o ?? {}), draw(img, o));
+    await signPdf(doc, ONE_PX_PNG, [{ page: 0, x: 0.25, y: 0.5, w: 0.5, h: 0.1 }]);
+    expect(calls).toHaveLength(1);
+    const [c] = calls;
+    expect([c.width, c.height]).toEqual([30, 30]);
+    expect(c.x).toBeCloseTo(85, 6); // 50 + (100 − 30) / 2
+    expect(c.y).toBeCloseTo(120, 6); // 300 − (0.5 + 0.1) × 300
+  });
 });
 
 async function formPdf() {

@@ -28,7 +28,8 @@ export function EngineDownload({ purpose, sizeMB, onConfirm, onCancel }: { purpo
       <p className="text-ink-soft">
         Burrow needs a one-time {sizeMB} MB download to {purpose}. It's saved on this device, so next time it works offline.
       </p>
-      {lowMemory() && <p className="mt-3 text-ink-soft">Works best on a computer: large documents may be too big for this device's memory.</p>}
+      {sizeMB >= 100 && <p className="mt-3 text-ink-soft">That's a big download, so Wi-Fi is best.</p>}
+      {lowMemory() && <p className="mt-3 text-ink-soft">Works best on a computer: big files may be too much for this device's memory.</p>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={onCancel}>Not now</Button>
         <Button onClick={onConfirm} autoFocus>Download {sizeMB} MB</Button>

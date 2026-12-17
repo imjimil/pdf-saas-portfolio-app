@@ -42,6 +42,8 @@ export interface Action {
   panel?: string;
   /** Big files (ids from engines.json) to fetch once before this action runs; `purpose` ends the sentence "…download to {purpose}". */
   downloads?: { ids: string[]; purpose: string };
+  /** The run button's words, e.g. "Sign PDF"; defaults to `label`. */
+  cta?: string;
   /** Results show "before → after (−NN%)" for each file. */
   showSaving?: boolean;
   multiple?: boolean;

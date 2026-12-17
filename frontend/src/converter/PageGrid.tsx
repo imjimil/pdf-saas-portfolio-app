@@ -52,7 +52,8 @@ export function PageGrid({ file, password, onPassword, onChange }: { file: File;
   return (
     <div>
       <h3 className="mb-3 text-lg">Pages</h3>
-      <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {/* Cells never get narrower than their 2 × 2 buttons, whatever column the grid lands in. */}
+      <ol className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
         {layout.map((p, i) => (
           <li key={p.index} className="flex flex-col items-center gap-2 rounded-chip border border-thread bg-silk p-2">
             <div className="grid aspect-square w-full place-items-center overflow-hidden">
@@ -64,18 +65,18 @@ export function PageGrid({ file, password, onPassword, onChange }: { file: File;
               />
             </div>
             <span className="text-sm font-semibold">Page {p.index + 1}</span>
-            <div className="flex gap-0.5">
+            <div className="grid grid-cols-2 gap-1">
               <button type="button" className={btn} disabled={i === 0} aria-label={`Move page ${p.index + 1} earlier`} onClick={() => update((l) => ([l[i - 1], l[i]] = [l[i], l[i - 1]], l))}>
                 <ArrowLeft className="size-4" />
+              </button>
+              <button type="button" className={btn} disabled={i === layout.length - 1} aria-label={`Move page ${p.index + 1} later`} onClick={() => update((l) => ([l[i + 1], l[i]] = [l[i], l[i + 1]], l))}>
+                <ArrowRight className="size-4" />
               </button>
               <button type="button" className={btn} aria-label={`Rotate page ${p.index + 1}`} onClick={() => update((l) => ((l[i] = { ...p, rotate: (p.rotate + 90) % 360 }), l))}>
                 <RotateCw className="size-4" />
               </button>
               <button type="button" className={btn} disabled={layout.length === 1} aria-label={`Delete page ${p.index + 1}`} onClick={() => update((l) => l.filter((_, j) => j !== i))}>
                 <Trash2 className="size-4" />
-              </button>
-              <button type="button" className={btn} disabled={i === layout.length - 1} aria-label={`Move page ${p.index + 1} later`} onClick={() => update((l) => ([l[i + 1], l[i]] = [l[i], l[i + 1]], l))}>
-                <ArrowRight className="size-4" />
               </button>
             </div>
           </li>

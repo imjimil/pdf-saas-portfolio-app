@@ -3,7 +3,7 @@ import {
   StandardFonts, degrees, rgb, type PDFPage,
 } from '@cantoo/pdf-lib';
 import { ConvertError } from '../../convert/errors';
-import { imagePlacement, normRotation, toUserSpace, type Box } from '../../convert/placement';
+import { containBox, imagePlacement, normRotation, toUserSpace, type Box } from '../../convert/placement';
 
 const MIN_PASSWORD = 4;
 
@@ -240,7 +240,11 @@ export async function signPdf(doc: PDFDocument, png: Uint8Array, boxes: Box[]): 
     const page = doc.getPage(b.page);
     const cb = page.getCropBox();
     const rotate = normRotation(page.getRotation().angle);
-    const place = imagePlacement(toUserSpace(b, { view: [cb.x, cb.y, cb.x + cb.width, cb.y + cb.height], rotate }), rotate);
+    // The page as shown is turned a quarter for 90 and 270, so its width and height swap.
+    const [shownW, shownH] = rotate % 180 ? [cb.height, cb.width] : [cb.width, cb.height];
+    // Fit, never stretch: the preview shows the signature contained in its box, and so does the file.
+    const fitted = containBox(b, image.width / image.height, shownW, shownH);
+    const place = imagePlacement(toUserSpace(fitted, { view: [cb.x, cb.y, cb.x + cb.width, cb.y + cb.height], rotate }), rotate);
     page.drawImage(image, { ...place, rotate: degrees(place.rotate) });
   }
 }

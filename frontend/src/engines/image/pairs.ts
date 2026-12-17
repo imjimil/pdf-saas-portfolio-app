@@ -49,7 +49,7 @@ const common = { engine: 'image', page: 'image', accepts: EDITABLE, output: EDIT
 
 export const actions: Action[] = [
   {
-    ...common, id: 'resize', label: 'Resize', summary: 'Make images smaller, by longest side or percent.',
+    ...common, id: 'resize', cta: 'Resize', label: 'Resize', summary: 'Make images smaller, by longest side or percent.',
     options: [
       {
         key: 'size', label: 'New size', type: 'select', default: '1600',
@@ -64,11 +64,11 @@ export const actions: Action[] = [
   },
   {
     // The crop panel shows the image in the page, so only formats every browser can show.
-    ...common, accepts: ['jpg', 'png', 'webp', 'avif', 'gif', 'bmp'], id: 'crop', label: 'Crop', summary: 'Cut an image down to the part you want.',
+    ...common, accepts: ['jpg', 'png', 'webp', 'avif', 'gif', 'bmp'], id: 'crop', cta: 'Crop', label: 'Crop', summary: 'Cut an image down to the part you want.',
     single: true, panel: 'crop',
   },
   {
-    ...common, id: 'compress-image', label: 'Compress', summary: 'Make images smaller in file size.', showSaving: true,
+    ...common, id: 'compress-image', cta: 'Compress', label: 'Compress', summary: 'Make images smaller in file size.', showSaving: true,
     options: [
       compressLevel,
       {
@@ -79,12 +79,12 @@ export const actions: Action[] = [
     ],
   },
   {
-    id: 'compress-office', label: 'Compress', summary: 'Shrink the pictures inside Office files and e-books.',
+    id: 'compress-office', cta: 'Compress', label: 'Compress', summary: 'Shrink the pictures inside Office files and e-books.',
     engine: 'image', accepts: CONTAINERS, showSaving: true, maxMB: 200, options: [compressLevel],
   },
-  { ...common, id: 'strip-metadata', label: 'Remove private info', summary: 'Remove location, camera and date info from photos.' },
+  { ...common, id: 'strip-metadata', cta: 'Remove private info', label: 'Remove private info', summary: 'Remove location, camera and date info from photos.' },
   {
-    ...common, id: 'rotate', label: 'Rotate & flip', summary: 'Turn or mirror images.',
+    ...common, id: 'rotate', cta: 'Apply', label: 'Rotate & flip', summary: 'Turn or mirror images.',
     options: [{
       key: 'turn', label: 'Turn', type: 'select', default: '90',
       choices: [choice('90', 'Right 90°'), choice('270', 'Left 90°'), choice('180', 'Half turn'), choice('flip-h', 'Mirror left to right'), choice('flip-v', 'Mirror top to bottom')],

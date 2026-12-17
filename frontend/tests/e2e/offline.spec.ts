@@ -6,7 +6,7 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'Playwright can only 
 async function convert(page: Page, file: string, target: RegExp, out: RegExp) {
   await addFiles(page, [file]);
   await page.getByRole('button', { name: target }).click();
-  await page.getByRole('button', { name: /^convert/i }).click();
+  await page.getByTestId('run').click();
   await expect(page.getByRole('link', { name: out })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: /convert another file/i }).click();
 }

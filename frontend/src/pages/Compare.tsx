@@ -63,7 +63,18 @@ function Slot({ side, label, file, onFile }: { side: Side; label: string; file?:
 /** Draws red over the pixels of `changed` that differ from `original`. */
 function Overlay({ original, changed: after }: { original: string; changed: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [near, setNear] = useState(false);
+  // Diffing pixels is real work: do it only for pages scrolled near the screen, not for every page at once.
   useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    if (!('IntersectionObserver' in window)) return setNear(true);
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && (setNear(true), io.disconnect()), { rootMargin: '600px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!near) return;
     let live = true;
     const load = (src: string) =>
       new Promise<HTMLImageElement>((done, fail) => {
@@ -77,15 +88,16 @@ function Overlay({ original, changed: after }: { original: string; changed: stri
       const { naturalWidth: w, naturalHeight: h } = b;
       const read = (img: HTMLImageElement) => {
         const ctx = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true })!;
-        ctx.drawImage(img, 0, 0, w, h);
-        return ctx.getImageData(0, 0, w, h);
+        // At its own size, top-left aligned: a page of another size shows its extra area as changed instead of stretching.
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(0, 0, Math.min(w, img.naturalWidth), Math.min(h, img.naturalHeight));
       };
       const { mask } = diffPixels(read(b), read(a));
       Object.assign(canvas.current, { width: w, height: h });
       canvas.current.getContext('2d')!.putImageData(new ImageData(mask.data as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
     });
     return () => void (live = false);
-  }, [original, after]);
+  }, [original, after, near]);
   return <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />;
 }
 
@@ -141,10 +153,10 @@ function Results({ done }: { done: Done }) {
           {p.ops.length ? <TextDiff ops={p.ops} /> : <p className="text-ink-soft">{NO_TEXT}</p>}
           {visual && (
             <div className="grid gap-3 sm:grid-cols-2">
-              {p.a !== null && <img src={urls.a[p.a - 1]} alt={`Original page ${p.a}`} className="w-full rounded-chip border border-thread" />}
+              {p.a !== null && <img src={urls.a[p.a - 1]} alt={`Original page ${p.a}`} loading="lazy" className="w-full rounded-chip border border-thread" />}
               {p.b !== null && (
                 <div className="relative">
-                  <img src={urls.b[p.b - 1]} alt={`Changed page ${p.b}`} className="w-full rounded-chip border border-thread" />
+                  <img src={urls.b[p.b - 1]} alt={`Changed page ${p.b}`} loading="lazy" className="w-full rounded-chip border border-thread" />
                   {p.a !== null && <Overlay original={urls.a[p.a - 1]} changed={urls.b[p.b - 1]} />}
                 </div>
               )}

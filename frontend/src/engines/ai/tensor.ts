@@ -86,6 +86,21 @@ export function mergeAlpha(rgba: Uint8ClampedArray, alpha: Uint8ClampedArray): U
   return rgba;
 }
 
+/** Multiplies `rgba`'s alpha by `mask`'s (RGBA, same size) in place, so what was already clear stays clear. Returns rgba. */
+export function multiplyAlpha(rgba: Uint8ClampedArray, mask: Uint8ClampedArray): Uint8ClampedArray {
+  for (let i = 3; i < rgba.length; i += 4) rgba[i] = (rgba[i] * mask[i]) / 255;
+  return rgba;
+}
+
+/** True for a GIF that holds an animation: more than one image in the file. */
+export function isAnimatedGif(bytes: Uint8Array): boolean {
+  if (bytes[0] !== 0x47 || bytes[1] !== 0x49 || bytes[2] !== 0x46) return false;
+  // shortcut: counts image-descriptor bytes after a graphic control block, which may over-count on rare files; only used to add a note.
+  let frames = 0;
+  for (let i = 0; i + 9 < bytes.length; i++) if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 0x04 && bytes[i + 7] === 0x00 && bytes[i + 8] === 0x2c && ++frames > 1) return true;
+  return false;
+}
+
 /** True when any pixel is not fully opaque. */
 export function hasAlpha(rgba: Uint8ClampedArray): boolean {
   for (let i = 3; i < rgba.length; i += 4) if (rgba[i] < 255) return true;

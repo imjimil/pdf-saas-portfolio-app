@@ -89,6 +89,9 @@ export function FormPanel({ files, options, setOption }: PanelProps) {
   const password = options.password as string | undefined;
   const [fields, setFields] = useState<FieldInfo[]>();
   const [values, setValues] = useState<Record<string, FieldValue>>({});
+  // Answers already typed (kept by the converter) win over what the PDF holds, so reloading the fields never loses them.
+  const typed = useRef(options.fields as Record<string, FieldValue> | undefined);
+  typed.current = options.fields as Record<string, FieldValue> | undefined;
   const [error, setError] = useState<{ code: string; message: string }>();
 
   useEffect(() => {
@@ -102,7 +105,7 @@ export function FormPanel({ files, options, setOption }: PanelProps) {
         ([out]) => {
           if (!live) return;
           const list: FieldInfo[] = JSON.parse(new TextDecoder().decode(out.bytes));
-          setValues(Object.fromEntries(list.map((f) => [f.name, f.value])));
+          setValues(Object.fromEntries(list.map((f) => [f.name, typed.current?.[f.name] ?? f.value])));
           setFields(list);
         },
         (e) => live && setError(toConvertError(e)),
@@ -126,10 +129,17 @@ export function FormPanel({ files, options, setOption }: PanelProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h3 className="text-lg">Form fields</h3>
-      {fields.map((field) => (
-        <Control key={field.name} field={field} value={values[field.name]} onChange={(v) => setValues((current) => ({ ...current, [field.name]: v }))} />
-      ))}
+      <h3 className="text-lg">
+        Form fields <span className="text-base font-normal text-ink-soft">· {fields.length}</span>
+      </h3>
+      <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+        {fields.map((field) => (
+          // Long answers and choice lists get the full width; short ones sit two to a row on wider screens.
+          <div key={field.name} className={field.multiline || field.type === 'radio' || field.type === 'list' ? 'sm:col-span-2' : undefined}>
+            <Control field={field} value={values[field.name]} onChange={(v) => setValues((current) => ({ ...current, [field.name]: v }))} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

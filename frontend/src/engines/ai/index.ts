@@ -5,7 +5,7 @@ import type { Job, OutputFile, Progress } from '../../convert/types';
 import { FORMATS } from '../../formats/formats';
 import { actions } from './pairs';
 import { session } from './session';
-import { CUTOUT_SIZE, checkUpscale, cutoutInput, hasAlpha, maskToRgba, mergeAlpha, rgbInput, rgbOutput, tiles } from './tensor';
+import { CUTOUT_SIZE, checkUpscale, cutoutInput, hasAlpha, isAnimatedGif, maskToRgba, mergeAlpha, multiplyAlpha, rgbInput, rgbOutput, tiles } from './tensor';
 
 type Ctx = OffscreenCanvasRenderingContext2D;
 
@@ -28,7 +28,7 @@ async function decode(bytes: ArrayBuffer, name: string) {
   }
 }
 
-/** Fits a 1024² model input, stretched (the model was trained that way), then lays its mask over the original's alpha. */
+/** Fits a 1024² model input, stretched (the model was trained that way), then multiplies the original's alpha by its mask. */
 async function removeBackground(bmp: ImageBitmap, model: Awaited<ReturnType<typeof session>>): Promise<Blob> {
   const { width: w, height: h } = bmp;
   if (w * h > MAX_PIXELS) throw new ConvertError('too-large', 'This image is too big to cut out. Try a smaller image.');
@@ -46,7 +46,7 @@ async function removeBackground(bmp: ImageBitmap, model: Awaited<ReturnType<type
   full.ctx.clearRect(0, 0, w, h);
   full.ctx.drawImage(bmp, 0, 0);
   const rgba = full.ctx.getImageData(0, 0, w, h);
-  mergeAlpha(rgba.data, alpha);
+  multiplyAlpha(rgba.data, alpha); // a picture that was already partly transparent keeps its clear areas
   full.ctx.putImageData(rgba, 0, 0);
   return full.c.convertToBlob({ type: 'image/png' });
 }
@@ -105,6 +105,7 @@ export async function run(job: Job, progress: Progress): Promise<OutputFile[]> {
         name: `${f.name.replace(/\.[^.]+$/, '') || 'image'} (${SUFFIX[action.id]}).${ext}`,
         mime: blob.type || 'image/png',
         bytes: await blob.arrayBuffer(),
+        note: job.from === 'gif' && isAnimatedGif(new Uint8Array(f.bytes)) ? 'Only the first frame of the animation was kept' : undefined,
       });
     } catch (e) {
       throw asConvertError(e);

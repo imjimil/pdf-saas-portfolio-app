@@ -99,14 +99,28 @@ async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress)
   if (job.action === 'thumbnails') {
     const doc = await openPdfJs(files[0].bytes, pw(o));
     const out: OutputFile[] = [];
-    for (let n = 1; n <= doc.numPages; n++) {
+    // `pages` (0-based) renders just those, so a page viewer can load what's on screen instead of the whole file.
+    const wanted = Array.isArray(o.pages) ? (o.pages as number[]).filter((i) => i >= 0 && i < doc.numPages).map((i) => i + 1) : Array.from({ length: doc.numPages }, (_, i) => i + 1);
+    for (const [k, n] of wanted.entries()) {
       const page = await doc.getPage(n);
-      const scale = Number(o.maxPx ?? 180) / Math.max(page.view[2], page.view[3]);
-      out.push({ name: `${n}.jpg`, mime: 'image/jpeg', bytes: await (await renderPage(doc, n, scale, 'image/jpeg', 0.7)).arrayBuffer() });
-      progress(n / doc.numPages);
+      const scale = Number(o.maxPx ?? 180) / Math.max(page.view[2] - page.view[0], page.view[3] - page.view[1]);
+      out.push({ name: `${n}.jpg`, mime: 'image/jpeg', bytes: await (await renderPage(doc, n, scale, 'image/jpeg', Number(o.quality ?? 0.7))).arrayBuffer() });
+      progress((k + 1) / wanted.length);
     }
     await doc.loadingTask.destroy();
     return out;
+  }
+
+  if (job.action === 'page-sizes') {
+    // Each page's size as shown (rotation applied), in points: cheap, nothing is rendered.
+    const doc = await openPdfJs(files[0].bytes, pw(o));
+    const sizes: { width: number; height: number }[] = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const { width, height } = (await doc.getPage(n)).getViewport({ scale: 1 });
+      sizes.push({ width, height });
+    }
+    await doc.loadingTask.destroy();
+    return [{ name: 'sizes.json', mime: 'application/json', bytes: buf(new TextEncoder().encode(JSON.stringify(sizes))) }];
   }
 
   if (job.action === 'merge') {
