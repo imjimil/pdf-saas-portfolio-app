@@ -50,7 +50,7 @@ function enginesFor(g: Group): string[] {
 
 const PASSWORD: OptionField = { key: 'password', label: 'Password', type: 'password', default: '' };
 
-export function Converter({ initialTarget, initialAction }: { initialTarget?: string; initialAction?: string }) {
+export function Converter({ initialTarget, initialAction, hint }: { initialTarget?: string; initialAction?: string; hint?: string }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [dragging, setDragging] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -206,9 +206,9 @@ export function Converter({ initialTarget, initialAction }: { initialTarget?: st
   ));
 
   const actionBar = stage !== 'empty' && (
-    <div className={cn('z-20 flex flex-col gap-3', !wide && 'safe-bottom fixed inset-x-0 bottom-0 border-t border-thread bg-silk/95 px-4 pt-3 backdrop-blur-md')}>
+    <div className={cn('z-20 flex flex-col gap-3', !wide && 'fixed inset-x-3 bottom-[calc(var(--tabbar)+0.25rem)] mx-auto max-w-md gap-2 [&_button]:shadow-panel dark:[&_button]:shadow-none')}>
       {stage === 'ready' && notes.length > 0 && (
-        <p className="flex gap-2 text-sm text-ink-soft">
+        <p className={cn('flex gap-2 text-sm text-ink-soft', !wide && 'rounded-chip border border-thread bg-surface/95 px-3 py-2 backdrop-blur-xl')}>
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> {notes[0]}
         </p>
       )}
@@ -304,7 +304,7 @@ export function Converter({ initialTarget, initialAction }: { initialTarget?: st
     <div className={cn('grid gap-6', groups.length > 0 && 'md:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]', !wide && stage !== 'empty' && 'pb-40')}>
       {download && <EngineDownload engine={download.engine} sizeMB={download.mb} onConfirm={() => download.answer(true)} onCancel={() => download.answer(false)} />}
       <div className="flex min-w-0 flex-col gap-5">
-        <Cocoon stage={stage} fromExt={fromExt} toExt={toExt} progress={progress} label={state.label} dragging={dragging} onFiles={addFiles} pickerRef={pickerRef} />
+        <Cocoon stage={stage} fromExt={fromExt} toExt={toExt} progress={progress} label={state.label} dragging={dragging} hint={hint} onFiles={addFiles} pickerRef={pickerRef} />
         {stage === 'done' ? (
           <Results files={state.results} />
         ) : wide ? (

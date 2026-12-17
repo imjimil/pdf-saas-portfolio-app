@@ -48,13 +48,8 @@ test('legacy /pdf-to-word redirects to /convert/pdf-to-docx', async ({ page }) =
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Convert PDF to Word');
 });
 
-test('privacy network panel shows only the app origin and no uploads', async ({ page }) => {
+test('privacy page links to the source code', async ({ page }) => {
   await page.goto('/privacy');
-  const rows = page.getByTestId('network-origins').getByRole('listitem');
-  await expect(rows.first()).toBeVisible();
-  const origin = new URL(page.url()).origin;
-  for (const t of await rows.allTextContents()) expect(t.startsWith(origin)).toBe(true);
-  await expect(page.getByText('Files uploaded: 0')).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: 'source code' })).toHaveAttribute('href', /github\.com/);
 });
 

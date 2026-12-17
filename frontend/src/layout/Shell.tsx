@@ -1,14 +1,41 @@
 import type { ReactNode } from 'react';
-import { Link, NavLink } from 'react-router';
-import { ShieldCheck } from 'lucide-react';
+import { Link, useLocation } from 'react-router';
+import { ArrowLeftRight, FileText, LayoutGrid, ShieldCheck } from 'lucide-react';
 import { Logo } from '../brand/Logo';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { cn } from '../lib/cn';
 
-const navClass = ({ isActive }: { isActive: boolean }) =>
-  cn('inline-flex h-11 items-center rounded-full px-4 text-[0.95rem] font-semibold hover:bg-thread', isActive && 'bg-thread');
+const NAV = [
+  { to: '/', label: 'Convert', icon: ArrowLeftRight },
+  { to: '/pdf', label: 'PDF tools', icon: FileText },
+  { to: '/formats', label: 'Formats', icon: LayoutGrid },
+  { to: '/privacy', label: 'Privacy', icon: ShieldCheck },
+];
+
+const topClass = (isActive: boolean) =>
+  cn('inline-flex h-11 items-center gap-2 rounded-full px-4 text-[0.95rem] font-semibold text-ink-soft hover:bg-thread hover:text-mulberry', isActive && 'bg-thread text-mulberry');
+
+const tabClass = (isActive: boolean) =>
+  cn(
+    'flex min-h-[3.25rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-xs font-semibold transition-colors duration-200',
+    isActive ? 'bg-thread text-mulberry' : 'text-ink-soft active:bg-thread',
+  );
+
+/** A pair page is a conversion, so it lights up Convert. */
+const isActive = (to: string, path: string) => (to === '/' ? path === '/' || path.startsWith('/convert/') : path.startsWith(to));
 
 export function Shell({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const links = (cls: (active: boolean) => string, iconSize: string) =>
+    NAV.map(({ to, label, icon: Icon }) => {
+      const active = isActive(to, pathname);
+      return (
+        <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={cls(active)}>
+          <Icon className={iconSize} aria-hidden />
+          {label}
+        </Link>
+      );
+    });
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-thread/70 bg-silk/90 backdrop-blur-md supports-[backdrop-filter]:bg-silk/75">
@@ -16,17 +43,9 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link to="/" aria-label="Cocoon home" className="mr-auto inline-flex h-11 items-center rounded-full px-2">
             <Logo />
           </Link>
-          <nav aria-label="Main" className="hidden items-center sm:flex">
-            <NavLink to="/formats" className={navClass}>Formats</NavLink>
-            <NavLink to="/pdf" className={navClass}>PDF tools</NavLink>
+          <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+            {links(topClass, 'size-[1.1rem]')}
           </nav>
-          <Link
-            to="/privacy"
-            className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[0.9rem] font-semibold text-leaf hover:bg-thread"
-          >
-            <ShieldCheck className="size-[1.15rem]" aria-hidden />
-            <span>On-device</span>
-          </Link>
           <ThemeToggle />
         </div>
       </header>
@@ -47,6 +66,14 @@ export function Shell({ children }: { children: ReactNode }) {
           </nav>
         </div>
       </footer>
+
+      {/* Phones: a floating tab bar in the thumb zone, like iOS. Its height is --tabbar, which fixed bars above it sit on. */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-3 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md gap-1 rounded-full border border-thread bg-surface/85 p-1 shadow-panel backdrop-blur-xl md:hidden dark:shadow-none"
+      >
+        {links(tabClass, 'size-5')}
+      </nav>
     </div>
   );
 }

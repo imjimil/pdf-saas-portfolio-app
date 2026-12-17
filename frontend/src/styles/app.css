@@ -47,6 +47,16 @@
   --color-ember: #FF8A80;
 }
 
+/* Room the phone tab bar takes at the bottom (0 where the nav is in the header). Fixed bars sit on top of it. */
+:root {
+  --tabbar: calc(4.5rem + max(0.5rem, env(safe-area-inset-bottom)));
+}
+@media (min-width: 48rem) {
+  :root {
+    --tabbar: 0px;
+  }
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -61,6 +71,7 @@
     font-size: 1.0625rem;
     line-height: 1.6;
     overflow-x: hidden;
+    padding-bottom: var(--tabbar);
   }
   h1, h2, h3 {
     @apply font-display text-balance;

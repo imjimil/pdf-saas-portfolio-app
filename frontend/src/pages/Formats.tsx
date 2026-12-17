@@ -13,11 +13,23 @@ export default function Formats() {
     <main className="mx-auto max-w-6xl px-4 pt-8 pb-8 sm:px-6 md:pt-14">
       <Seo title="All formats" description={`Every format Cocoon converts, ${total} in all, and what each one turns into.`} canonical="/formats" />
       <h1 className="text-display">All formats</h1>
-      <p className="mt-4 mb-8 max-w-xl text-lg text-ink-soft">{total} formats, each converted on your device. Pick one to see what it turns into.</p>
+      <p className="mt-4 mb-8 max-w-xl text-lead text-ink-soft">{total} formats, each converted on your device. Pick one to see what it turns into.</p>
       <div className="max-w-2xl"><SearchBox /></div>
+      {/* Jump bar: the list is long, so each group is one tap away. */}
+      <nav aria-label="Format groups" className="sticky top-16 z-20 -mx-4 mt-8 border-b border-thread/70 bg-silk/90 px-4 py-2 backdrop-blur-md sm:mx-0 sm:px-0">
+        <ul className="flex gap-2 overflow-x-auto">
+          {families.map(([family, list]) => (
+            <li key={family} className="shrink-0">
+              <a href={`#f-${family}`} className="inline-flex h-11 items-center gap-1.5 rounded-full border border-thread bg-surface px-4 font-semibold whitespace-nowrap hover:border-mulberry-600">
+                {FAMILY_LABELS[family]} <span className="font-normal text-ink-soft">{list.length}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
       {families.map(([family, list]) => (
-        <section key={family} aria-labelledby={`f-${family}`} className="mt-14">
-          <h2 id={`f-${family}`} className="text-title">{FAMILY_LABELS[family]}</h2>
+        <section key={family} aria-labelledby={`f-${family}`} className="mt-12">
+          <h2 id={`f-${family}`} className="scroll-mt-36 text-title">{FAMILY_LABELS[family]}</h2>
           <div className="mt-4 divide-y divide-thread border-y border-thread">
             {list.map((f) => {
               const targets = targetsFor(f.id);

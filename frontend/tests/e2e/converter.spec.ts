@@ -53,9 +53,12 @@ test('options: bottom sheet on phone, inline panel on wide screens', async ({ pa
     await page.getByRole('switch', { name: /pretty-print/i }).click();
     await page.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    // Sticky action bar hugs the bottom of the viewport.
+    // The action bar floats just above the tab bar, in the thumb zone, without covering it.
     const box = (await page.getByRole('button', { name: /^convert/i }).boundingBox())!;
-    expect(page.viewportSize()!.height - (box.y + box.height)).toBeLessThan(60);
+    const tabs = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+    const gap = tabs.y - (box.y + box.height);
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(24);
   }
 });
 

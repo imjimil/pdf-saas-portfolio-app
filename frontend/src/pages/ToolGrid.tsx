@@ -1,0 +1,64 @@
+import { Link } from 'react-router';
+import { Combine, FileText, LayoutGrid, ListOrdered, Lock, LockOpen, Minimize2, Scissors, Stamp, type LucideIcon } from 'lucide-react';
+import { ACTIONS } from '../convert/pairs';
+import { cn } from '../lib/cn';
+
+export const ACTION_ICONS: Record<string, LucideIcon> = {
+  merge: Combine,
+  split: Scissors,
+  organize: LayoutGrid,
+  compress: Minimize2,
+  protect: Lock,
+  unlock: LockOpen,
+  watermark: Stamp,
+  'page-numbers': ListOrdered,
+};
+
+/** The one card look for things you can open: an icon tile, a name, one line of what it does. */
+export const tileClass =
+  'group flex h-full items-center gap-4 rounded-[1.25rem] border border-thread bg-surface p-4 transition-[border-color,transform] duration-150 hover:border-mulberry-600 active:scale-[0.98]';
+
+export function IconTile({ icon: Icon, className }: { icon: LucideIcon; className?: string }) {
+  return (
+    <span aria-hidden className={cn('grid size-11 shrink-0 place-items-center rounded-xl bg-thread text-mulberry', className)}>
+      <Icon className="size-5" />
+    </span>
+  );
+}
+
+/** Every PDF action as a card grid, or (`compact`) a single scrollable row of pills for switching tools. */
+export function ToolGrid({ current, compact }: { current?: string; compact?: boolean }) {
+  return (
+    <nav aria-label="PDF tools">
+      <ul className={compact ? '-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0' : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4'}>
+        {ACTIONS.map((a) => {
+          const Icon = ACTION_ICONS[a.id] ?? FileText;
+          const on = a.id === current;
+          return (
+            <li key={a.id} className={compact ? 'shrink-0' : undefined}>
+              <Link
+                to={`/pdf?action=${a.id}`}
+                aria-current={on ? 'page' : undefined}
+                className={
+                  compact
+                    ? cn('inline-flex h-11 items-center gap-2 rounded-full border px-4 font-semibold whitespace-nowrap', on ? 'border-mulberry bg-mulberry text-silk' : 'border-thread bg-surface hover:border-mulberry-600')
+                    : tileClass
+                }
+              >
+                {compact ? <Icon className="size-4" aria-hidden /> : <IconTile icon={Icon} />}
+                {compact ? (
+                  a.label
+                ) : (
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{a.label}</span>
+                    <span className="block text-[0.95rem] leading-snug text-ink-soft">{a.summary}</span>
+                  </span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

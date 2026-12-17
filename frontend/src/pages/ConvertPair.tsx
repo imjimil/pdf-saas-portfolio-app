@@ -27,7 +27,7 @@ export default function ConvertPair() {
         </p>
         {pair.note && <p className="mt-3 max-w-xl text-ink-soft">{pair.note}</p>}
       </div>
-      <Converter key={slug} initialTarget={pair.to} />
+      <Converter key={slug} initialTarget={pair.to} hint={`Add your ${dotExt(pair.from)} files, one or many. Or paste them.`} />
       {more.length > 0 && (
         <section aria-labelledby="more" className="mt-20 pb-8">
           <h2 id="more" className="text-title">Other ways to convert {from.label}</h2>

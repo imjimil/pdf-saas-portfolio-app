@@ -13,6 +13,8 @@ interface Props {
   progress: number;
   label?: string;
   dragging: boolean;
+  /** What to add, in the empty state; defaults to the general list. */
+  hint?: string;
   onFiles: (files: File[]) => void;
   pickerRef: React.RefObject<HTMLInputElement | null>;
 }
@@ -21,7 +23,7 @@ interface Props {
  * The one orchestrated moment: silk threads wrap the file in step with real progress,
  * then the shell parts and the extension widens into its new form.
  */
-export function Cocoon({ stage, fromExt, toExt, progress, label, dragging, onFiles, pickerRef }: Props) {
+export function Cocoon({ stage, fromExt, toExt, progress, label, dragging, hint, onFiles, pickerRef }: Props) {
   const camRef = useRef<HTMLInputElement>(null);
   const coarse = useMediaQuery('(pointer: coarse)');
   const empty = stage === 'empty';
@@ -61,7 +63,7 @@ export function Cocoon({ stage, fromExt, toExt, progress, label, dragging, onFil
             <Mark size={64} className="text-mulberry" />
             <div>
               <p className="font-display text-2xl font-semibold tracking-[-0.015em]">{coarse ? 'Add your files' : 'Drop files here'}</p>
-              <p className="mt-1 text-ink-soft">PDFs, Word, images, spreadsheets and more. Or paste them.</p>
+              <p className="mt-1 text-ink-soft">{hint ?? 'PDFs, Word, images, spreadsheets and more. Or paste them.'}</p>
             </div>
             <div className="flex flex-wrap justify-center gap-3">
               <Button size="lg" onClick={() => pickerRef.current?.click()}>
