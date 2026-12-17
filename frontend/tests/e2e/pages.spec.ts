@@ -35,7 +35,7 @@ test('an unknown pair shows not found with search', async ({ page }) => {
   await page.getByRole('searchbox').fill('word to pdf');
   await page.getByRole('link', { name: /\.docx to \.pdf/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Convert Word to PDF');
-  await expect(page).toHaveTitle('Convert Word to PDF · Cocoon');
+  await expect(page).toHaveTitle('Convert Word to PDF · Burrow');
 });
 
 test('legacy /pdf-to-word redirects to /convert/pdf-to-docx', async ({ page }) => {

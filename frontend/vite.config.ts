@@ -18,7 +18,7 @@ const apply: Connect.NextHandleFunction = (req, res, next) => {
 // Set as middleware rather than `server.headers`/`preview.headers`, which skip 304 responses:
 // WebKit then blocks revalidated worker scripts under COEP and engines fail after a reload.
 const securityHeaders: Plugin = {
-  name: 'cocoon-security-headers',
+  name: 'burrow-security-headers',
   configureServer: (s) => void s.middlewares.use(apply),
   configurePreviewServer: (s) => void s.middlewares.use(apply),
 };
@@ -30,8 +30,8 @@ const pwa = VitePWA({
   registerType: 'prompt',
   includeAssets: ['favicon.svg', 'theme.js', 'engines.json'],
   manifest: {
-    name: 'Cocoon',
-    short_name: 'Cocoon',
+    name: 'Burrow',
+    short_name: 'Burrow',
     description: 'Turn any file into the one you need. It never leaves your device.',
     theme_color: '#3B1238',
     background_color: '#F7F6FA',

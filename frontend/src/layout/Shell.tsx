@@ -40,7 +40,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-thread/70 bg-silk/90 backdrop-blur-md supports-[backdrop-filter]:bg-silk/75">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-3 sm:px-6">
-          <Link to="/" aria-label="Cocoon home" className="mr-auto inline-flex h-11 items-center rounded-full px-2">
+          <Link to="/" aria-label="Burrow home" className="mr-auto inline-flex h-11 items-center rounded-full px-2">
             <Logo />
           </Link>
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">

@@ -55,7 +55,7 @@ function mapError(e: unknown, name: string, from: string, password?: string): Co
     return new ConvertError('engine-load-failed');
   }
   if (/memory|alloc/i.test(String((e as Error)?.message))) return new ConvertError('out-of-memory');
-  return new ConvertError('corrupt', `${name} couldn't be opened as ${FORMATS[from]?.label ?? from}. It may be damaged, or saved by an app Cocoon can't read yet.`);
+  return new ConvertError('corrupt', `${name} couldn't be opened as ${FORMATS[from]?.label ?? from}. It may be damaged, or saved by an app Burrow can't read yet.`);
 }
 
 export async function run(job: Job, progress: Progress): Promise<OutputFile[]> {

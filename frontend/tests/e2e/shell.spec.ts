@@ -15,7 +15,7 @@ test('header controls are ≥44px and keyboard reachable', async ({ page, browse
   }
   // Safari only tabs to links with Option+Tab (its default setting).
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-  await expect(header.getByRole('link', { name: /cocoon home/i })).toBeFocused();
+  await expect(header.getByRole('link', { name: /burrow home/i })).toBeFocused();
 });
 
 test('theme toggle persists across reload without flash', async ({ page }) => {

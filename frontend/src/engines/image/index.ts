@@ -78,7 +78,7 @@ export async function run(job: Job, progress: Progress): Promise<OutputFile[]> {
       pages = convertOne(new Uint8Array(f.bytes), from, to, options);
     } catch (e) {
       if (/memory|alloc/i.test(String((e as Error)?.message))) throw e;
-      throw new ConvertError('corrupt', `${f.name} couldn't be read as ${FORMATS[from]?.label ?? from}. It may be damaged, or use a variant Cocoon can't open yet.`);
+      throw new ConvertError('corrupt', `${f.name} couldn't be read as ${FORMATS[from]?.label ?? from}. It may be damaged, or use a variant Burrow can't open yet.`);
     }
     const base = f.name.replace(/\.[^.]+$/, '') || 'image';
     for (const [n, bytes] of pages.entries())

@@ -14,7 +14,7 @@ const served: Record<string, Uint8Array> = {
 beforeEach(() => {
   vi.resetModules();
   vi.unstubAllGlobals();
-  vi.stubGlobal('location', new URL('http://cocoon.test/'));
+  vi.stubGlobal('location', new URL('http://burrow.test/'));
   vi.stubGlobal('fetch', vi.fn(async (u: string | URL) => {
     const body = served[new URL(String(u)).pathname];
     return body ? new Response(body.slice()) : new Response('missing', { status: 404 });

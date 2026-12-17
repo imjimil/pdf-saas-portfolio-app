@@ -4,6 +4,7 @@ import { ConvertError } from './errors';
 export interface EngineFile { parts: string[]; bytes: number; raw: number }
 export interface EngineAssets { base: string; files: Record<string, EngineFile> }
 
+// Storage names keep the app's old 'cocoon-' prefix so installed copies keep the engines they already downloaded.
 const CACHE = 'cocoon-engines-v1'; // also named in scripts/office-worker.js
 let manifest: Promise<Record<string, EngineAssets>> | undefined;
 

@@ -15,7 +15,7 @@ const pandoc = () =>
       throw e;
     }));
 
-/** Cocoon format id → pandoc reader / writer name, where they differ. */
+/** Burrow format id → pandoc reader / writer name, where they differ. */
 // Plain text keeps every line break (addresses, lists, poems); it's escaped before pandoc reads it.
 const READER: Record<string, string> = { md: 'markdown', txt: 'markdown+hard_line_breaks' };
 const WRITER: Record<string, string> = { md: 'gfm', txt: 'plain' };
@@ -37,7 +37,7 @@ async function convertOne(f: InputFile, from: string, to: string, password?: str
   const p = await pandoc();
   const name = base(f.name);
   const media = `${name}_files`;
-  const files: Record<string, string | Blob> = { 'cocoon-meta.yaml': `title: ${JSON.stringify(name)}\npagetitle: ${JSON.stringify(name)}\n` };
+  const files: Record<string, string | Blob> = { 'burrow-meta.yaml': `title: ${JSON.stringify(name)}\npagetitle: ${JSON.stringify(name)}\n` };
   let reader = READER[from] ?? from;
 
   if (from === 'pdf') {
@@ -61,7 +61,7 @@ async function convertOne(f: InputFile, from: string, to: string, password?: str
         from: reader,
         to: WRITER[to] ?? to,
         'input-files': [input],
-        'metadata-files': ['cocoon-meta.yaml'], // a fallback title only: the document's own title wins
+        'metadata-files': ['burrow-meta.yaml'], // a fallback title only: the document's own title wins
         ...(BINARY_OUT.has(to) && { 'output-file': out }),
         ...(STANDALONE.has(to) && { standalone: true }),
         ...(to === 'html' && { 'embed-resources': true }),

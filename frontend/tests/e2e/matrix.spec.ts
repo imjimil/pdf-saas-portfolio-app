@@ -1,5 +1,5 @@
 // Every pair and every PDF action, through the real engines in the browser, with each output validated.
-// Drives window.__cocoon (test builds only) instead of the UI: the UI flow has its own specs.
+// Drives window.__burrow (test builds only) instead of the UI: the UI flow has its own specs.
 import { existsSync, readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { fixture } from './helpers';
@@ -14,15 +14,15 @@ type Spec = { from: string; to: string; via?: string; engine: string };
 
 async function ready(page: Page) {
   await page.goto('/');
-  await page.waitForFunction(() => !!window.__cocoon);
+  await page.waitForFunction(() => !!window.__burrow);
 }
 
-const pairsOf = (page: Page) => page.evaluate(() => window.__cocoon!.PAIRS.map(({ from, to, via, engine }) => ({ from, to, via, engine })));
+const pairsOf = (page: Page) => page.evaluate(() => window.__burrow!.PAIRS.map(({ from, to, via, engine }) => ({ from, to, via, engine })));
 
 async function convert(page: Page, p: Spec, bytes: Buffer, options: Record<string, unknown> = {}): Promise<Out[]> {
   return page.evaluate(
     async ({ p, b64, options }) => {
-      const c = window.__cocoon!;
+      const c = window.__burrow!;
       const pair = c.PAIRS.find((q) => q.from === p.from && q.to === p.to)!;
       const defaults = Object.fromEntries((pair.options ?? []).map((f) => [f.key, f.default]));
       const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer;
@@ -113,7 +113,7 @@ test('every PDF action produces a valid PDF', async ({ page }) => {
   const run = (action: string, options: Record<string, unknown>, inputs = [pdf]) =>
     page.evaluate(
       async ({ action, options, inputs }) => {
-        const c = window.__cocoon!;
+        const c = window.__burrow!;
         const a = c.ACTIONS.find((x) => x.id === action)!;
         const defaults = Object.fromEntries((a.options ?? []).map((f) => [f.key, f.default]));
         const files = inputs.map((b64, i) => ({ name: `in${i}.pdf`, bytes: Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer }));
@@ -127,7 +127,7 @@ test('every PDF action produces a valid PDF', async ({ page }) => {
       },
       { action, options, inputs },
     );
-  const ids = await page.evaluate(() => window.__cocoon!.ACTIONS.map((a) => a.id));
+  const ids = await page.evaluate(() => window.__burrow!.ACTIONS.map((a) => a.id));
   const OPTIONS: Record<string, [Record<string, unknown>, string[]?]> = {
     merge: [{}, [pdf, pdf]],
     split: [{ mode: 'every-page' }],

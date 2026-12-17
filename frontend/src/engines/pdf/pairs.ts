@@ -42,7 +42,7 @@ export const actions: Action[] = [
   {
     id: 'protect', label: 'Add password', summary: 'Encrypt with AES-256.', engine: 'pdf', maxMB: MAX,
     options: [
-      { key: 'newPassword', label: 'New password', type: 'password', default: '', help: 'At least 4 characters. Cocoon never sees or stores it.' },
+      { key: 'newPassword', label: 'New password', type: 'password', default: '', help: 'At least 4 characters. Burrow never sees or stores it.' },
       { key: 'printing', label: 'Allow printing', type: 'toggle', default: true },
       { key: 'copying', label: 'Allow copying text', type: 'toggle', default: false },
       { key: 'editing', label: 'Allow editing', type: 'toggle', default: false },

@@ -17,7 +17,7 @@ const SHOWCASE: [LucideIcon, string, string, [string, string][]][] = [
 ];
 
 const WHY: [LucideIcon, string, string][] = [
-  [ShieldCheck, 'Never uploaded', 'Files are converted inside your browser. Cocoon has no server that could receive them.'],
+  [ShieldCheck, 'Never uploaded', 'Files are converted inside your browser. Burrow has no server that could receive them.'],
   [Plane, 'Works offline', 'Once a converter has loaded, it keeps working in airplane mode.'],
   [Smartphone, 'Install it like an app', "On iPhone, tap Share, then Add to Home Screen. Elsewhere, use Install in your browser's menu."],
 ];
@@ -26,7 +26,7 @@ const FAQ: [string, string][] = [
   ['Is it free?', 'Yes. There are no accounts, limits on how often you convert, or watermarks.'],
   ['Is it private?', 'Your files never leave your device. Every conversion runs inside your browser, and the page is not allowed to send data to any other website.'],
   ['How big can files be?', 'Most conversions accept up to 50–200 MB per file, shown before you start. Phones have less memory than computers, so very large documents work best on a computer.'],
-  ['Why is there a one-time download for Office files?', 'Word, Excel and PowerPoint conversions use LibreOffice, a full office suite that runs inside your browser. It is about 77 MB, so Cocoon asks first and then keeps it on your device for next time.'],
+  ['Why is there a one-time download for Office files?', 'Word, Excel and PowerPoint conversions use LibreOffice, a full office suite that runs inside your browser. It is about 77 MB, so Burrow asks first and then keeps it on your device for next time.'],
   ['Does it work offline?', 'Yes. Once a converter has loaded, it keeps working without a connection, even in airplane mode.'],
   ["What isn't supported yet?", 'Video and audio, scanned-text recognition (OCR), and editing a PDF\'s text in place. Converting a PDF to Word keeps text, headings, lists and images, but not the exact page layout.'],
 ];
@@ -45,7 +45,7 @@ function SectionHead({ id, title, to, more }: { id: string; title: string; to?: 
 export default function Home() {
   return (
     <main className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 md:pt-14">
-      <Seo title="Cocoon" description="Convert photos, PDFs, Office documents, e-books and data files privately in your browser. Nothing is uploaded." canonical="/" />
+      <Seo title="Burrow" description="Convert photos, PDFs, Office documents, e-books and data files privately in your browser. Nothing is uploaded." canonical="/" />
       <div className="mb-8 max-w-3xl md:mb-10">
         <h1 className="text-display">Turn any file into the one you need.</h1>
         <p className="mt-5 max-w-[34rem] text-lead text-ink-soft">Everything happens on your device. Your files are never uploaded.</p>
@@ -82,7 +82,7 @@ export default function Home() {
       </section>
 
       <section aria-labelledby="why" className="mt-16 md:mt-24">
-        <h2 id="why" className="sr-only">Why Cocoon</h2>
+        <h2 id="why" className="sr-only">Why Burrow</h2>
         <ul className="grid gap-x-8 gap-y-6 border-y border-thread py-8 md:grid-cols-3">
           {WHY.map(([icon, title, text]) => (
             <li key={title} className="flex gap-4">

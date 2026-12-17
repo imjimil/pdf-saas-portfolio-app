@@ -3,7 +3,7 @@ export function Seo({ title, description, canonical }: { title: string; descript
   const site = import.meta.env.VITE_SITE_URL as string | undefined;
   return (
     <>
-      <title>{title === 'Cocoon' ? 'Cocoon: private file converter' : `${title} · Cocoon`}</title>
+      <title>{title === 'Burrow' ? 'Burrow: private file converter' : `${title} · Burrow`}</title>
       <meta name="description" content={description} />
       {site && <link rel="canonical" href={new URL(canonical, site).href} />}
     </>

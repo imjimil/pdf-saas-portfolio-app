@@ -1,4 +1,4 @@
-/** Files another app shared to Cocoon (see public/share-target.js). Read once, then removed. */
+/** Files another app shared to Burrow (see public/share-target.js). Read once, then removed. */
 export async function takeSharedFiles(): Promise<File[]> {
   if (!('caches' in globalThis) || !(await caches.has('cocoon-share'))) return [];
   const cache = await caches.open('cocoon-share');

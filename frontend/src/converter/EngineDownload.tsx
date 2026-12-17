@@ -27,7 +27,7 @@ export function EngineDownload({ engine, sizeMB, onConfirm, onCancel }: { engine
       <HardDriveDownload className="mb-3 size-7 text-mulberry-600" aria-hidden />
       <h2 id={title} className="mb-2 text-xl">One-time download</h2>
       <p className="text-ink-soft">
-        Cocoon needs a one-time {sizeMB} MB download to convert {LABELS[engine] ?? 'these files'}. It's saved on this device, so next time it works offline.
+        Burrow needs a one-time {sizeMB} MB download to convert {LABELS[engine] ?? 'these files'}. It's saved on this device, so next time it works offline.
       </p>
       {lowMemory() && <p className="mt-3 text-ink-soft">Works best on a computer: large documents may be too big for this device's memory.</p>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">

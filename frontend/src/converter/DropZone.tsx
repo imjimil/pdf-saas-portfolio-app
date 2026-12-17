@@ -23,7 +23,7 @@ interface Props {
  * The one orchestrated moment: silk threads wrap the file in step with real progress,
  * then the shell parts and the extension widens into its new form.
  */
-export function Cocoon({ stage, fromExt, toExt, progress, label, dragging, hint, onFiles, pickerRef }: Props) {
+export function DropZone({ stage, fromExt, toExt, progress, label, dragging, hint, onFiles, pickerRef }: Props) {
   const camRef = useRef<HTMLInputElement>(null);
   const coarse = useMediaQuery('(pointer: coarse)');
   const empty = stage === 'empty';

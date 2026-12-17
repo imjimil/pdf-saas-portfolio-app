@@ -63,7 +63,7 @@ for (const [ext, text] of Object.entries(TEXT)) put(`sample.${ext}`, text);
 // --- word processing via macOS textutil (an independent converter) ---
 for (const ext of ['doc', 'odt', 'rtf']) {
   if (!want(`sample.${ext}`)) continue;
-  const tmp = mkdtempSync(join(tmpdir(), 'cocoon-fx-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'burrow-fx-'));
   writeFileSync(join(tmp, 'in.html'), TEXT.html);
   execFileSync('textutil', ['-convert', ext, '-output', out(`sample.${ext}`), join(tmp, 'in.html')]);
   console.log('made', `sample.${ext}`);
@@ -123,9 +123,9 @@ if (want('sample.ppt') && process.argv.includes('--ppt-from')) {
   const browser = await chromium.launch();
   const page = await browser.newPage({ baseURL: pptFrom });
   await page.goto('/');
-  await page.waitForFunction(() => !!window.__cocoon, null, { timeout: 30_000 });
+  await page.waitForFunction(() => !!window.__burrow, null, { timeout: 30_000 });
   const b64 = await page.evaluate(async (src) => {
-    const c = window.__cocoon;
+    const c = window.__burrow;
     const pair = c.PAIRS.find((p) => p.from === 'pptx' && p.to === 'ppt');
     const bytes = Uint8Array.from(atob(src), (ch) => ch.charCodeAt(0)).buffer;
     const [f] = await c.convertPair(pair, [{ name: 'sample.pptx', bytes }], {}, () => {});

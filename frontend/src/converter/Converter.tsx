@@ -11,7 +11,7 @@ import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
 import { useIsWide } from '../lib/useMediaQuery';
 import { cn } from '../lib/cn';
-import { Cocoon } from './Cocoon';
+import { DropZone } from './DropZone';
 import { FileList } from './FileList';
 import { TargetPicker } from './TargetPicker';
 import { OptionsForm, withDefaults } from './OptionsForm';
@@ -182,7 +182,7 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
   const downloadAll = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(zipAll(state.results));
-    a.download = `cocoon-${state.results.length}-files.zip`;
+    a.download = `burrow-${state.results.length}-files.zip`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
   };
@@ -265,7 +265,7 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
       <div key={'s' + g.from} className="flex flex-col gap-4">
         {g.from === 'unknown' ? (
           <p className="text-ink-soft">
-            We can't read this file type yet. See <a className="font-semibold text-mulberry-600 underline" href="/formats">every format Cocoon supports</a>.
+            We can't read this file type yet. See <a className="font-semibold text-mulberry-600 underline" href="/formats">every format Burrow supports</a>.
           </p>
         ) : (
           stage !== 'done' && (
@@ -304,7 +304,7 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
     <div className={cn('grid gap-6', groups.length > 0 && 'md:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]', !wide && stage !== 'empty' && 'pb-40')}>
       {download && <EngineDownload engine={download.engine} sizeMB={download.mb} onConfirm={() => download.answer(true)} onCancel={() => download.answer(false)} />}
       <div className="flex min-w-0 flex-col gap-5">
-        <Cocoon stage={stage} fromExt={fromExt} toExt={toExt} progress={progress} label={state.label} dragging={dragging} hint={hint} onFiles={addFiles} pickerRef={pickerRef} />
+        <DropZone stage={stage} fromExt={fromExt} toExt={toExt} progress={progress} label={state.label} dragging={dragging} hint={hint} onFiles={addFiles} pickerRef={pickerRef} />
         {stage === 'done' ? (
           <Results files={state.results} />
         ) : wide ? (

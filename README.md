@@ -1,26 +1,124 @@
-# Cocoon
+<p align="center">
+  <a href="https://mypdftools-wine.vercel.app">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+      <img src="docs/assets/logo-light.svg" alt="Burrow" width="300">
+    </picture>
+  </a>
+</p>
 
-Turn any file into the one you need. It never leaves your device.
+<h3 align="center">Turn any file into the one you need.<br>It never leaves your device.</h3>
 
-Cocoon is a file converter that runs entirely in your browser. Photos, camera RAW, PDFs, Word, Excel and
-PowerPoint, e-books, markup and data files are converted by real engines (LibreOffice, pandoc,
-ImageMagick, PDF.js, pdf-lib, SheetJS) compiled to WebAssembly. There is no server that receives files,
-no account, no analytics. It installs as an app and works offline.
+<p align="center">
+  <a href="https://github.com/imjimil/pdf-saas-portfolio-app/actions/workflows/ci.yml"><img src="https://github.com/imjimil/pdf-saas-portfolio-app/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-2A0F28" alt="License: GPL-3.0-or-later"></a>
+  <img src="https://img.shields.io/badge/conversions-1%2C010-F4B23E" alt="1,010 conversions">
+  <img src="https://img.shields.io/badge/uploads-0%20bytes-2F7D5B" alt="0 bytes uploaded">
+  <img src="https://img.shields.io/badge/works-offline-6B2A63" alt="Works offline">
+</p>
+
+<p align="center">
+  <a href="https://mypdftools-wine.vercel.app"><b>Open Burrow</b></a> ·
+  <a href="#features">Features</a> ·
+  <a href="#privacy-model">Privacy model</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#development">Development</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/desktop-dark.png">
+    <img src="docs/assets/desktop-light.png" alt="Burrow's home page: a drop zone for files under the headline 'Turn any file into the one you need.'" width="820">
+  </picture>
+</p>
+
+---
+
+Most online converters work by uploading your file to someone else's computer. **Burrow brings the converter to
+your file instead.** Real engines (LibreOffice, pandoc, ImageMagick, PDF.js, pdf-lib, SheetJS) are compiled to
+WebAssembly and run in your browser tab. There is no server that receives files, no account and no analytics.
+It installs as an app and keeps working with the network off.
+
+|  | Burrow | Typical online converter |
+| --- | :---: | :---: |
+| Your file leaves your device | **Never** | Every time |
+| Account or email | **None** | Often |
+| Works offline | **Yes** | No |
+| Ads and trackers | **None** | Usually |
+| Source code you can read | **GPL-3.0** | Rarely |
+
+## Features
+
+- 🔁 **1,010 conversions between 65 formats**: documents, Office, PDF, images, camera RAW, vector, data, spreadsheets and e-books.
+- 📄 **8 PDF tools**: merge, split, organize pages, compress, add a password (AES-256), remove a password, watermark, page numbers.
+- 🧠 **Real engines, not approximations**: LibreOffice for Office files, pandoc for documents, ImageMagick for images and RAW.
+- 📦 **Batch in, zip out**: drop a folder's worth of files and download them one by one or as a single zip.
+- 📱 **Installable app**: a PWA that works offline, takes photos straight from the camera and, on Android, receives files from the share sheet.
+- ⌨️ **Fast to use**: drop, paste or press ⌘/Ctrl+O. Search any pair, for example "heic to jpg".
+- 🌗 **Light and dark**, keyboard-friendly, and accessibility-checked in the browser tests.
+
+<p align="center">
+  <img src="docs/assets/phone-light.png" alt="Burrow on a phone, light theme" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/assets/phone-dark.png" alt="Burrow on a phone, dark theme" width="260">
+</p>
 
 ## Privacy model
 
+Privacy here is a property of the architecture, not a promise in a policy.
+
 - **No upload path exists.** The app is static files; conversion happens in Web Workers on the device.
 - **The browser enforces it.** The page's Content-Security-Policy allows connections to its own origin
-only (`connect-src 'self' blob: data:`), so even a bug could not send a file elsewhere.
-`'unsafe-eval'` is allowed only for LibreOffice's own files (`/wasm/*`, `/office-host.html`), which
-need it for their generated bindings; the app page never gets it.
+  only (`connect-src 'self' blob: data:`), so even a bug could not send a file elsewhere.
+  `'unsafe-eval'` is allowed only for LibreOffice's own files (`/wasm/*`, `/office-host.html`), which
+  need it for their generated bindings; the app page never gets it.
 - **You can check.** The Privacy page lists every request the tab has made, from the browser's own
-Resource Timing records.
+  Resource Timing records.
 - **Large engines are asked for.** The Office engine (77 MB) downloads only after you agree, then stays in
-Cache Storage on the device.
+  Cache Storage on the device.
+
+## How it works
+
+```mermaid
+flowchart LR
+  F[Your file] --> D[Magic-byte detection]
+  D --> P{Pair registry}
+  P -->|images, RAW| IM[ImageMagick worker]
+  P -->|documents, e-books| PD[pandoc worker]
+  P -->|PDF| PDF[PDF.js + pdf-lib worker]
+  P -->|data, spreadsheets| DT[SheetJS worker]
+  P -->|Word, Excel, PowerPoint| LO[LibreOffice in a sandboxed frame]
+  IM & PD & PDF & DT & LO --> O[New file, saved on your device]
+```
+
+Each engine runs in its own worker with a job queue, and cancelling a job terminates its worker. Pairs
+that no single engine covers go in two steps (for example Markdown → DOCX → PDF). Engines are
+downloaded in gzipped chunks the first time they're needed and cached on the device.
+
+| Part | Where |
+| --- | --- |
+| Format registry and magic-byte detection | `frontend/src/formats/` |
+| Pairs, PDF tools and two-step (`via`) pairs | `frontend/src/convert/pairs.ts`, `frontend/src/engines/*/pairs.ts` |
+| One worker per engine, queued jobs, cancel = terminate | `frontend/src/convert/runner.ts`, `worker.ts` |
+| LibreOffice in a hidden same-origin frame with its own CSP | `frontend/office-host.html`, `frontend/src/convert/host.ts` |
+| Chunked, gzipped engine downloads cached on the device | `frontend/scripts/copy-assets.mjs`, `frontend/src/convert/assets.ts` |
+| Security headers (one source for production, dev and tests) | `frontend/vercel.json` |
+
+### Built with
+
+| Layer | Tools |
+| --- | --- |
+| Engines | [LibreOffice](https://www.libreoffice.org) · [pandoc](https://pandoc.org) · [ImageMagick](https://imagemagick.org) · [PDF.js](https://mozilla.github.io/pdf.js/) · [pdf-lib](https://pdf-lib.js.org) · [SheetJS](https://sheetjs.com) |
+| App | React 19 · React Router · Tailwind CSS 4 · Motion · TypeScript |
+| Platform | Vite · vite-plugin-pwa (Workbox) · Web Workers · WebAssembly · Vercel (static) |
+| Quality | Vitest · Playwright (Chromium, iPhone and iPad WebKit) · axe-core · GitHub Actions |
 
 ## Supported formats
 
+<details>
+<summary><b>See every format and what it converts to</b></summary>
+
+<!-- formats:start (generated by frontend/scripts/formats-table.mjs) -->
 **1,010 conversions** between 65 formats, plus 8 PDF tools.
 The pair-matrix test runs 866 of them on every change (camera RAW formats other than DNG are checked into JPG, PNG and PDF; DNG into everything) and validates each output.
 
@@ -99,19 +197,13 @@ The pair-matrix test runs 866 of them on every change (camera RAW formats other 
 | **E-books** | | |
 | .epub | EPUB | .md .html .docx .odt .rtf .latex .rst .org .asciidoc .typst .ipynb .txt .mediawiki .textile .docbook .fb2 .pptx |
 | .fb2 | FictionBook | .md .html .docx .odt .rtf .epub .latex .rst .org .asciidoc .typst .ipynb .txt .mediawiki .textile .docbook .pptx |
+<!-- formats:end -->
 
-## How it works
-
-| Part | Where |
-| --- | --- |
-| Format registry and magic-byte detection | `frontend/src/formats/` |
-| Pairs, PDF tools and two-step (`via`) pairs | `frontend/src/convert/pairs.ts`, `frontend/src/engines/*/pairs.ts` |
-| One worker per engine, queued jobs, cancel = terminate | `frontend/src/convert/runner.ts`, `worker.ts` |
-| LibreOffice in a hidden same-origin frame with its own CSP | `frontend/office-host.html`, `frontend/src/convert/host.ts` |
-| Chunked, gzipped engine downloads cached on the device | `frontend/scripts/copy-assets.mjs`, `frontend/src/convert/assets.ts` |
-| Security headers (one source for production, dev and tests) | `frontend/vercel.json` |
+</details>
 
 ## Development
+
+Requires Node 24.
 
 ```bash
 cd frontend
@@ -120,26 +212,32 @@ npm run dev            # http://localhost:3000
 npm test               # unit tests (Vitest)
 npm run e2e            # browser tests: Chromium, iPhone and iPad WebKit (builds in test mode first)
 npm run fixtures       # (re)make tests/fixtures; camera RAW samples are downloaded and sha256-checked
-npm run formats-table  # regenerate the table above from the registry
+npm run formats-table  # regenerate the formats table above from the registry
 ```
+
+### Testing
 
 `tests/e2e/matrix.spec.ts` runs every conversion through the real engines and validates each output
 (magic bytes, a real parse for text formats, the marker file inside zip containers). Test builds
-(`vite build --mode test`) expose `window.__cocoon` for it; production builds don't include it.
+(`vite build --mode test`) expose `window.__burrow` for it; production builds don't include it.
 
-Deploys as a static site on Vercel (`frontend/`); `VITE_SITE_URL` sets canonical URLs.
+### Deploying
+
+Burrow is a static site. Deploy `frontend/` to Vercel (or any host that can send the headers in
+`frontend/vercel.json`); `VITE_SITE_URL` sets canonical URLs.
+
+## Contributing
+
+Issues and pull requests are welcome. To add a format, register it in `frontend/src/formats/formats.ts`,
+add its pairs to the engine that handles it in `frontend/src/engines/<engine>/pairs.ts`, then run
+`npm test`, `npm run e2e` and `npm run formats-table`.
+
+## Acknowledgements
+
+Burrow stands on the shoulders of the open-source projects above; thank you to everyone who maintains
+them. Camera RAW test samples are CC0 from [raw.pixls.us](https://raw.pixls.us); the XCF sample is a GIMP
+test file (GPL-3.0-or-later).
 
 ## License
 
-GPL-3.0-or-later (it bundles pandoc, which is GPL). See `LICENSE`. Camera RAW test samples are CC0 from
-[raw.pixls.us](https://raw.pixls.us); the XCF sample is a GIMP test file (GPL-3.0-or-later).
-
-## For the owner: decommission the old app
-
-The old version had accounts and a server. None of it is used now. These need doing by hand:
-
-- [x] Shut down the Render service for the old backend.
-- [x] Delete the MongoDB Atlas database (it holds old user records), then the cluster.
-- [ ] Delete the Google OAuth client used for sign-in.
-- [x] Revoke the SMTP credentials used for account emails.
-- [ ] Rotate anything in the untracked `atlas-credentials.env`, then delete the file locally.
+[GPL-3.0-or-later](LICENSE), because Burrow bundles pandoc, which is GPL.

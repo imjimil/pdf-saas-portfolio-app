@@ -5,7 +5,7 @@ import { runJob } from './runner';
 
 declare global {
   interface Window {
-    __cocoon?: { PAIRS: typeof PAIRS; ACTIONS: typeof ACTIONS; convertPair: typeof convertPair; runJob: typeof runJob };
+    __burrow?: { PAIRS: typeof PAIRS; ACTIONS: typeof ACTIONS; convertPair: typeof convertPair; runJob: typeof runJob };
   }
 }
-window.__cocoon = { PAIRS, ACTIONS, convertPair, runJob };
+window.__burrow = { PAIRS, ACTIONS, convertPair, runJob };

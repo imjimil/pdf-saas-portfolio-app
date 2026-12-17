@@ -11,7 +11,7 @@ export default function Formats() {
   const total = families.reduce((n, [, l]) => n + l.length, 0);
   return (
     <main className="mx-auto max-w-6xl px-4 pt-8 pb-8 sm:px-6 md:pt-14">
-      <Seo title="All formats" description={`Every format Cocoon converts, ${total} in all, and what each one turns into.`} canonical="/formats" />
+      <Seo title="All formats" description={`Every format Burrow converts, ${total} in all, and what each one turns into.`} canonical="/formats" />
       <h1 className="text-display">All formats</h1>
       <p className="mt-4 mb-8 max-w-xl text-lead text-ink-soft">{total} formats, each converted on your device. Pick one to see what it turns into.</p>
       <div className="max-w-2xl"><SearchBox /></div>
