@@ -17,6 +17,7 @@ export default function App() {
         <Route path="/convert/:pair" element={<ConvertPair />} />
         <Route path="/formats" element={<Formats />} />
         <Route path="/pdf" element={<ActionPage page="pdf" />} />
+        <Route path="/image" element={<ActionPage page="image" />} />
         <Route path="/tools" element={<Tools />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="*" element={<NotFound />} />

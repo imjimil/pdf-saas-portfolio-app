@@ -56,6 +56,8 @@ export interface OutputFile {
   name: string;
   bytes: ArrayBuffer;
   mime: string;
+  /** One plain sentence about this result, shown beside its size (e.g. what was removed). */
+  note?: string;
 }
 
 export type Options = Record<string, unknown>;

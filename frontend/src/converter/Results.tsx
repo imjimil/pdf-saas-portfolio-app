@@ -32,7 +32,7 @@ export function Results({ files }: { files: OutputFile[] }) {
             )}
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{f.name}</span>
-              <span className="text-sm text-ink-soft">{formatSize(f.bytes.byteLength)}</span>
+              <span className="text-sm text-ink-soft">{formatSize(f.bytes.byteLength)}{f.note && ` · ${f.note}`}</span>
             </span>
             {shareable && (
               <button type="button" onClick={() => shareFiles([f])} aria-label={`Share ${f.name}`} className="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-thread">

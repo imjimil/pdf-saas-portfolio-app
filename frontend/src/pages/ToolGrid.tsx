@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { Combine, FileText, LayoutGrid, ListOrdered, Lock, LockOpen, Minimize2, Scissors, Stamp, type LucideIcon } from 'lucide-react';
+import { Combine, FileText, LayoutGrid, ListOrdered, Lock, LockOpen, MapPinOff, Minimize2, RotateCw, Scaling, Scissors, Stamp, type LucideIcon } from 'lucide-react';
 import { ACTIONS } from '../convert/pairs';
 import type { Action } from '../convert/types';
 import { cn } from '../lib/cn';
@@ -13,6 +13,10 @@ export const ACTION_ICONS: Record<string, LucideIcon> = {
   unlock: LockOpen,
   watermark: Stamp,
   'page-numbers': ListOrdered,
+  resize: Scaling,
+  'compress-image': Minimize2,
+  'strip-metadata': MapPinOff,
+  rotate: RotateCw,
 };
 
 /** The one card look for things you can open: an icon tile, a name, one line of what it does. */

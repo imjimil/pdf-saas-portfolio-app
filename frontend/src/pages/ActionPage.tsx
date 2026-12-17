@@ -12,8 +12,8 @@ interface Copy {
   toolHint: string;
   /** Shown in the drop zone before one is. */
   startHint: string;
-  /** Appended to a tool's name in the page title, e.g. "Merge into one PDF". */
-  seoSuffix: string;
+  /** A tool's page title from its name, e.g. "Merge into one PDF". */
+  seoTitle: (label: string) => string;
 }
 
 // Each tools page is one entry here plus the actions whose `page` names it.
@@ -24,7 +24,15 @@ const COPY = {
     intro: 'Pick a tool, or add a PDF and choose what to do with it.',
     toolHint: 'Add the PDFs to work on.',
     startHint: 'Add a PDF, then pick a tool for it.',
-    seoSuffix: 'PDF',
+    seoTitle: (label) => `${label} PDF`,
+  },
+  image: {
+    title: 'Image tools',
+    description: 'Resize, compress, rotate and remove location info from photos privately in your browser.',
+    intro: 'Pick a tool, or add images and choose what to do with them.',
+    toolHint: 'Add the images to work on.',
+    startHint: 'Add images, then pick a tool for them.',
+    seoTitle: (label) => `${label} · Image tools`,
   },
 } satisfies Record<string, Copy>;
 
@@ -38,7 +46,7 @@ export default function ActionPage({ page }: { page: keyof typeof COPY }) {
   return (
     <main className="mx-auto max-w-6xl px-4 pt-8 pb-8 sm:px-6 md:pt-14">
       <Seo
-        title={action ? `${action.label} ${copy.seoSuffix}` : copy.title}
+        title={action ? copy.seoTitle(action.label) : copy.title}
         description={action ? `${action.summary} Private, in your browser.` : copy.description}
         canonical={action ? `${canonical}?action=${action.id}` : canonical}
       />

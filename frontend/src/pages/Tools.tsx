@@ -13,6 +13,10 @@ export default function Tools() {
         <h2 id="pdf-tools" className="mb-5 text-title">PDF tools</h2>
         <ToolGrid page="pdf" />
       </section>
+      <section aria-labelledby="image-tools" className="mt-12">
+        <h2 id="image-tools" className="mb-5 text-title">Image tools</h2>
+        <ToolGrid page="image" />
+      </section>
       <p className="mt-12 text-ink-soft">
         Looking to change a file's format instead? <Link className="font-semibold text-mulberry-600 underline" to="/formats">See every format Burrow converts.</Link>
       </p>
