@@ -31,7 +31,15 @@ export interface Action {
   id: string;
   label: string;
   summary: string;
-  engine: 'pdf';
+  engine: EngineId;
+  /** Format ids this action works on. */
+  accepts: string[];
+  /** Which tools page lists it. Actions without one are reached another way (e.g. the Compress page). */
+  page?: 'pdf' | 'image';
+  /** Output format per input format, when it differs from the input (e.g. { heic: 'jpg' }). */
+  output?: Partial<Record<string, string>>;
+  /** A key of PANELS (src/converter/panels.tsx): an interactive panel shown under the target picker. */
+  panel?: string;
   multiple?: boolean;
   /** Works on exactly one file at a time. */
   single?: boolean;

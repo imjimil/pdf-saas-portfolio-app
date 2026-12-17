@@ -23,24 +23,24 @@ export const pairs: Pair[] = [
 ];
 
 export const actions: Action[] = [
-  { id: 'merge', label: 'Merge into one', summary: 'Join PDFs in the order you choose.', engine: 'pdf', multiple: true, maxMB: MAX },
+  { id: 'merge', label: 'Merge into one', summary: 'Join PDFs in the order you choose.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', multiple: true, maxMB: MAX },
   {
-    id: 'split', label: 'Split', summary: 'Pull out pages, or one file per page.', engine: 'pdf', maxMB: MAX,
+    id: 'split', label: 'Split', summary: 'Pull out pages, or one file per page.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', maxMB: MAX,
     options: [
       { key: 'mode', label: 'How to split', type: 'select', default: 'ranges', choices: [{ value: 'ranges', label: 'By page ranges' }, { value: 'every-page', label: 'Every page into its own PDF' }] },
       { key: 'ranges', label: 'Page ranges', type: 'pages', default: '', help: 'Each range becomes its own PDF, e.g. 1-3, 5.' },
     ],
   },
-  { id: 'organize', label: 'Organize pages', summary: 'Reorder, rotate or delete pages.', engine: 'pdf', single: true, maxMB: MAX },
+  { id: 'organize', label: 'Organize pages', summary: 'Reorder, rotate or delete pages.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', panel: 'pages', single: true, maxMB: MAX },
   {
-    id: 'compress', label: 'Compress', summary: 'Make the file smaller.', engine: 'pdf', maxMB: MAX,
+    id: 'compress', label: 'Compress', summary: 'Make the file smaller.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', maxMB: MAX,
     options: [{
       key: 'level', label: 'Compression', type: 'select', default: 'balanced',
       choices: [{ value: 'light', label: 'Light (no quality change)' }, { value: 'balanced', label: 'Balanced' }, { value: 'strong', label: 'Strong (smallest file)' }],
     }],
   },
   {
-    id: 'protect', label: 'Add password', summary: 'Encrypt with AES-256.', engine: 'pdf', maxMB: MAX,
+    id: 'protect', label: 'Add password', summary: 'Encrypt with AES-256.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', maxMB: MAX,
     options: [
       { key: 'newPassword', label: 'New password', type: 'password', default: '', help: 'At least 4 characters. Burrow never sees or stores it.' },
       { key: 'printing', label: 'Allow printing', type: 'toggle', default: true },
@@ -48,9 +48,9 @@ export const actions: Action[] = [
       { key: 'editing', label: 'Allow editing', type: 'toggle', default: false },
     ],
   },
-  { id: 'unlock', label: 'Remove password', summary: 'Save an unlocked copy.', engine: 'pdf', maxMB: MAX, options: [password] },
+  { id: 'unlock', label: 'Remove password', summary: 'Save an unlocked copy.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', maxMB: MAX, options: [password] },
   {
-    id: 'watermark', label: 'Watermark', summary: 'Stamp text on every page.', engine: 'pdf', maxMB: MAX,
+    id: 'watermark', label: 'Watermark', summary: 'Stamp text on every page.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', maxMB: MAX,
     options: [
       { key: 'text', label: 'Watermark text', type: 'text', default: 'CONFIDENTIAL' },
       { key: 'position', label: 'Position', type: 'select', default: 'diagonal', choices: [{ value: 'diagonal', label: 'Diagonal' }, { value: 'center', label: 'Center' }, { value: 'tile', label: 'Tiled' }, { value: 'footer', label: 'Footer' }] },
@@ -58,7 +58,7 @@ export const actions: Action[] = [
     ],
   },
   {
-    id: 'page-numbers', label: 'Page numbers', summary: 'Number every page.', engine: 'pdf', maxMB: MAX,
+    id: 'page-numbers', label: 'Page numbers', summary: 'Number every page.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', maxMB: MAX,
     options: [
       { key: 'position', label: 'Position', type: 'select', default: 'bottom-center', choices: [{ value: 'bottom-center', label: 'Bottom center' }, { value: 'bottom-right', label: 'Bottom right' }, { value: 'top-right', label: 'Top right' }] },
       { key: 'format', label: 'Style', type: 'select', default: 'n', choices: [{ value: 'n', label: '1, 2, 3' }, { value: 'n-of-total', label: '1 of 12' }] },

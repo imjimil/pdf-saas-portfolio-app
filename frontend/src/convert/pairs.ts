@@ -36,3 +36,11 @@ export function pairSlug(p: Pick<Pair, 'from' | 'to'>): string {
 export function parsePairSlug(slug: string): Pair | undefined {
   return BY_SLUG.get(slug.toLowerCase());
 }
+
+/** Actions that work on this format, in registry order. */
+export const actionsFor = (from: string): Action[] => ACTIONS.filter((a) => a.accepts.includes(from));
+
+export const findAction = (id: string): Action | undefined => ACTIONS.find((a) => a.id === id);
+
+/** The format an action writes for a given input; same as the input unless the action converts. */
+export const actionOutput = (a: Action, from: string): string => a.output?.[from] ?? from;
