@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import vercel from './vercel.json' with { type: 'json' };
+import { fileHandlerAccept } from './src/formats/openable.ts';
 
 // One source of truth: dev and preview send exactly the headers production sends, per path,
 // so e2e tests catch CSP / cross-origin-isolation breakage before deploy.
@@ -43,6 +44,9 @@ const pwa = VitePWA({
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
       { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
+    // "Open with Burrow" from the OS; an open window takes the file instead of starting a second one.
+    file_handlers: [{ action: '/', accept: fileHandlerAccept() }],
+    launch_handler: { client_mode: 'navigate-existing' },
     share_target: { action: '/share', method: 'POST', enctype: 'multipart/form-data', params: { files: [{ name: 'files', accept: ['*/*'] }] } },
   },
   workbox: {

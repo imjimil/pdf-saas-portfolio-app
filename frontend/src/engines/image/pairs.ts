@@ -1,4 +1,4 @@
-import type { OptionField, Pair } from '../../convert/types';
+import type { Action, OptionField, Pair } from '../../convert/types';
 
 /** From the spike: what magick-wasm reads and writes. */
 export const READ = ['jpg', 'png', 'webp', 'avif', 'heic', 'jxl', 'gif', 'tiff', 'bmp', 'ico', 'tga', 'psd', 'qoi', 'jp2', 'exr', 'hdr', 'dds', 'pcx', 'ppm', 'xcf', 'svg',
@@ -31,6 +31,66 @@ const note = (from: string, to: string) =>
     from === 'svg' && 'Drawn at its own size. Linked images and web fonts are not loaded.',
     `Up to ${MAX} MB per image.`,
   ].filter(Boolean).join(' ');
+
+/** Formats an image tool can write back: everything we write, plus HEIC, which comes out as JPG. */
+export const EDITABLE = [...WRITE, 'heic'];
+export const EDIT_OUTPUT = { heic: 'jpg' } as const;
+
+const choice = (value: string, label: string) => ({ value, label });
+export const compressLevel: OptionField = {
+  key: 'level', label: 'Compression', type: 'select', default: 'balanced',
+  choices: [choice('light', 'Light (no visible change)'), choice('balanced', 'Balanced'), choice('strong', 'Strong (smallest file)')],
+};
+
+/** Zip-based formats whose pictures Compress can shrink. */
+export const CONTAINERS = ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods', 'epub'];
+
+const common = { engine: 'image', page: 'image', accepts: EDITABLE, output: EDIT_OUTPUT, maxMB: MAX } as const satisfies Partial<Action>;
+
+export const actions: Action[] = [
+  {
+    ...common, id: 'resize', cta: 'Resize', label: 'Resize', summary: 'Make images smaller, by longest side or percent.',
+    options: [
+      {
+        key: 'size', label: 'New size', type: 'select', default: '1600',
+        choices: [
+          ...['3840', '2560', '2048', '1600', '1280', '1080', '800', '512'].map((n) => choice(n, `Up to ${n} px`)),
+          ...['75', '50', '25'].map((n) => choice(`${n}%`, `${n}% of the size`)),
+        ],
+      },
+      quality,
+      strip,
+    ],
+  },
+  {
+    // The crop panel shows the image in the page, so only formats every browser can show.
+    ...common, accepts: ['jpg', 'png', 'webp', 'avif', 'gif', 'bmp'], id: 'crop', cta: 'Crop', label: 'Crop', summary: 'Cut an image down to the part you want.',
+    single: true, panel: 'crop',
+  },
+  {
+    ...common, id: 'compress-image', cta: 'Compress', label: 'Compress', summary: 'Make images smaller in file size.', showSaving: true,
+    options: [
+      compressLevel,
+      {
+        key: 'target', label: 'Target size', type: 'select', default: 'none', help: 'For JPG, WebP, AVIF and JPEG XL.',
+        choices: [choice('none', 'No target'), choice('1000', 'Under 1 MB'), choice('500', 'Under 500 KB'), choice('200', 'Under 200 KB'), choice('100', 'Under 100 KB')],
+      },
+      strip,
+    ],
+  },
+  {
+    id: 'compress-office', cta: 'Compress', label: 'Compress', summary: 'Shrink the pictures inside Office files and e-books.',
+    engine: 'image', accepts: CONTAINERS, showSaving: true, maxMB: 200, options: [compressLevel],
+  },
+  { ...common, id: 'strip-metadata', cta: 'Remove private info', label: 'Remove private info', summary: 'Remove location, camera and date info from photos.' },
+  {
+    ...common, id: 'rotate', cta: 'Apply', label: 'Rotate & flip', summary: 'Turn or mirror images.',
+    options: [{
+      key: 'turn', label: 'Turn', type: 'select', default: '90',
+      choices: [choice('90', 'Right 90°'), choice('270', 'Left 90°'), choice('180', 'Half turn'), choice('flip-h', 'Mirror left to right'), choice('flip-v', 'Mirror top to bottom')],
+    }],
+  },
+];
 
 export const pairs: Pair[] = READ.flatMap((from) =>
   WRITE.filter((to) => to !== from).map((to): Pair => ({

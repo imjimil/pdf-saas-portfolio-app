@@ -33,7 +33,15 @@ export async function openPdfJs(bytes: ArrayBuffer, password?: string): Promise<
   }
 }
 
-export async function renderPage(doc: PDFDocumentProxy, n: number, scale: number, type: 'image/jpeg' | 'image/png', quality: number): Promise<Blob> {
+/** `paint` draws on the finished page before it's encoded (redaction boxes). */
+export async function renderPage(
+  doc: PDFDocumentProxy,
+  n: number,
+  scale: number,
+  type: 'image/jpeg' | 'image/png',
+  quality: number,
+  paint?: (ctx: OffscreenCanvasRenderingContext2D, w: number, h: number) => void,
+): Promise<Blob> {
   const page = await doc.getPage(n);
   const base = page.getViewport({ scale: 1 });
   const vp = page.getViewport({ scale: fitScale(base.width, base.height, scale) });
@@ -43,17 +51,23 @@ export async function renderPage(doc: PDFDocumentProxy, n: number, scale: number
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   await page.render({ canvas: canvas as unknown as HTMLCanvasElement, canvasContext: ctx as unknown as CanvasRenderingContext2D, viewport: vp }).promise;
   page.cleanup();
+  paint?.(ctx, canvas.width, canvas.height);
   return canvas.convertToBlob({ type, quality });
 }
 
-export async function extractText(doc: PDFDocumentProxy, progress: (v: number) => void): Promise<string> {
+/** The text of each page, in reading order. */
+export async function pageTexts(doc: PDFDocumentProxy, progress: (v: number) => void): Promise<string[]> {
   const pages: string[] = [];
   for (let n = 1; n <= doc.numPages; n++) {
     const tc = await (await doc.getPage(n)).getTextContent();
     pages.push(tc.items.map((it) => ('str' in it ? it.str + (it.hasEOL ? '\n' : '') : '')).join('').replace(/[ \t]+\n/g, '\n').trim());
     progress(n / doc.numPages);
   }
-  return pages.join('\n\n') + '\n';
+  return pages;
+}
+
+export async function extractText(doc: PDFDocumentProxy, progress: (v: number) => void): Promise<string> {
+  return (await pageTexts(doc, progress)).join('\n\n') + '\n';
 }
 
 /** Browser-side JPEG re-encoder for compress(). */

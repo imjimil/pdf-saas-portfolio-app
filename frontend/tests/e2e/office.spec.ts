@@ -30,7 +30,7 @@ async function pdfInfo(bytes: Uint8Array) {
 
 /** First use of the office engine asks before a one-time download. */
 async function convertOffice(page: Page, expectPrompt: boolean) {
-  await page.getByRole('button', { name: /^convert/i }).click();
+  await page.getByTestId('run').click();
   const prompt = page.getByRole('dialog', { name: /one-time download/i });
   if (expectPrompt) {
     await expect(prompt).toBeVisible();

@@ -58,7 +58,7 @@ export default function Home() {
 
       <section aria-labelledby="pdf" className="mt-16 md:mt-24">
         <SectionHead id="pdf" title="PDF tools" to="/pdf" more="All PDF tools" />
-        <ToolGrid />
+        <ToolGrid page="pdf" />
       </section>
 
       <section aria-labelledby="what" className="mt-16 md:mt-24">

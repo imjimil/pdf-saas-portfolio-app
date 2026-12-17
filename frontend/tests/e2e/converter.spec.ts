@@ -9,7 +9,7 @@ test('drop csv, pick xlsx, download has .xlsx and opens', async ({ page }) => {
   await addFiles(page, ['sample.csv']);
   await expect(page.getByText('sample.csv')).toBeVisible();
   await page.getByRole('button', { name: /^\.xlsx/ }).click();
-  await page.getByRole('button', { name: /^convert/i }).click();
+  await page.getByTestId('run').click();
   const { name, bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download sample\.xlsx/i }).click());
   expect(name).toBe('sample.xlsx');
   expect(bytes.subarray(0, 2).toString()).toBe('PK');
@@ -31,9 +31,9 @@ test('cancel returns to ready', async ({ page }) => {
   const rows = Array.from({ length: 250_000 }, (_, i) => `${i},name ${i},${i * 3.5},"note, with comma ${i}"`).join('\n');
   await addFiles(page, [{ name: 'big.csv', mimeType: 'text/csv', buffer: Buffer.from('id,name,value,note\n' + rows) }]);
   await page.getByRole('button', { name: /^\.xlsx/ }).click();
-  await page.getByRole('button', { name: /^convert/i }).click();
+  await page.getByTestId('run').click();
   await page.getByRole('button', { name: /^cancel/i }).click();
-  await expect(page.getByRole('button', { name: /^convert/i })).toBeEnabled();
+  await expect(page.getByTestId('run')).toBeEnabled();
   await expect(page.getByRole('link', { name: /download/i })).toHaveCount(0);
   // The engine still works after a cancel.
   await addFiles(page, ['sample.csv']);
@@ -54,7 +54,7 @@ test('options: bottom sheet on phone, inline panel on wide screens', async ({ pa
     await page.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     // The action bar floats just above the tab bar, in the thumb zone, without covering it.
-    const box = (await page.getByRole('button', { name: /^convert/i }).boundingBox())!;
+    const box = (await page.getByTestId('run').boundingBox())!;
     const tabs = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
     const gap = tabs.y - (box.y + box.height);
     expect(gap).toBeGreaterThanOrEqual(0);
@@ -84,7 +84,7 @@ test('axe: no serious violations on each stage', async ({ page }) => {
   await addFiles(page, ['sample.csv', 'sample.png']);
   await expectNoSeriousA11y(page);
   await page.getByRole('button', { name: /^\.json/ }).click();
-  await page.getByRole('button', { name: /^convert/i }).click();
+  await page.getByTestId('run').click();
   await expect(page.getByRole('link', { name: /download sample\.json/i })).toBeVisible();
   await expectNoSeriousA11y(page);
 });
@@ -100,7 +100,7 @@ test('converting again after a page reload still loads the engine', async ({ pag
     await page.goto('/');
     await addFiles(page, ['sample.csv']);
     await page.getByRole('button', { name: /^\.json/ }).click();
-    await page.getByRole('button', { name: /^convert/i }).click();
+    await page.getByTestId('run').click();
     await expect(page.getByRole('link', { name: /download sample\.json/i })).toBeVisible();
   }
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PAIRS, ACTIONS, targetsFor, findPair, pairSlug, parsePairSlug } from './pairs';
+import { PAIRS, ACTIONS, targetsFor, findPair, pairSlug, parsePairSlug, actionsFor, findAction, actionOutput } from './pairs';
 import { FORMATS } from '../formats/formats';
 import type { Pair } from './types';
 
@@ -51,5 +51,28 @@ describe('photo-friendly routes', () => {
   it('animated → still image pairs say only the first frame is kept', () => {
     for (const f of ['gif', 'webp']) for (const t of ['png', 'jpg']) expect(findPair(f, t)?.note, `${f}→${t}`).toMatch(/first frame/i);
     expect(findPair('gif', 'webp')?.note ?? '').not.toMatch(/first frame/i);
+  });
+});
+
+describe('action registry', () => {
+  it('every action accepts known formats', () => {
+    for (const a of ACTIONS) {
+      expect(a.accepts.length, a.id).toBeGreaterThan(0);
+      for (const f of a.accepts) expect(FORMATS[f], `${a.id} accepts ${f}`).toBeTruthy();
+    }
+  });
+  it('PDF actions are listed on the PDF page in their original order', () => {
+    expect(actionsFor('pdf').map((a) => a.id)).toEqual(['merge', 'split', 'organize', 'sign', 'redact', 'fill-form', 'compress', 'protect', 'unlock', 'watermark', 'page-numbers']);
+    expect(actionsFor('pdf').every((a) => a.engine === 'pdf' && a.page === 'pdf')).toBe(true);
+    expect(findAction('organize')?.panel).toBe('pages');
+  });
+  it('image tools keep the format, except HEIC which becomes JPG', () => {
+    expect(actionsFor('jpg').map((a) => a.id)).toEqual(['remove-background', 'upscale', 'resize', 'crop', 'compress-image', 'strip-metadata', 'rotate']);
+    expect(actionsFor('heic').map((a) => actionOutput(a, 'heic'))).toEqual(['jpg', 'jpg', 'jpg', 'jpg']);
+    expect(actionsFor('dng')).toEqual([]); // RAW can't be written back
+  });
+  it('output format defaults to the input format', () => {
+    expect(actionOutput(findAction('merge')!, 'pdf')).toBe('pdf');
+    expect(actionOutput({ ...findAction('merge')!, output: { heic: 'jpg' } }, 'heic')).toBe('jpg');
   });
 });

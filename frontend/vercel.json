@@ -129,11 +129,6 @@
       "permanent": true
     },
     {
-      "source": "/tools",
-      "destination": "/formats",
-      "permanent": true
-    },
-    {
       "source": "/(login|register|my-dashboard|profile|contact|auth/callback)",
       "destination": "/",
       "permanent": true

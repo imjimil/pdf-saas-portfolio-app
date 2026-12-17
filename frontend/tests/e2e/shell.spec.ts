@@ -38,3 +38,9 @@ test('footer links to privacy and formats', async ({ page }) => {
   await expect(footer.getByRole('link', { name: /privacy/i })).toBeVisible();
   await expect(footer.getByRole('link', { name: /formats/i })).toBeVisible();
 });
+
+test('the Tools tab lights up on tool pages', async ({ page }) => {
+  await page.goto('/pdf?action=split');
+  const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).first();
+  await expect(nav.getByRole('link', { name: 'Tools', exact: true })).toHaveAttribute('aria-current', 'page');
+});

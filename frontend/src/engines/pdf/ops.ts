@@ -1,5 +1,9 @@
-import { PDFDocument, PDFName, PDFNumber, PDFRawStream, StandardFonts, degrees, rgb, type PDFPage } from '@cantoo/pdf-lib';
+import {
+  PDFCheckBox, PDFDocument, PDFDropdown, PDFHexString, PDFName, PDFNumber, PDFOptionList, PDFRadioGroup, PDFRawStream, PDFString, PDFTextField,
+  StandardFonts, degrees, rgb, type PDFPage,
+} from '@cantoo/pdf-lib';
 import { ConvertError } from '../../convert/errors';
+import { containBox, imagePlacement, normRotation, toUserSpace, type Box } from '../../convert/placement';
 
 const MIN_PASSWORD = 4;
 
@@ -226,4 +230,105 @@ export async function imagesToPdf(images: { bytes: Uint8Array; type: 'jpg' | 'pn
     else page.drawImage(e, { x, y, width: w, height: h });
   }
   return doc;
+}
+
+/** Draws a signature picture in each box. Boxes are fractions of the page as shown, so any /Rotate or CropBox lands right. */
+export async function signPdf(doc: PDFDocument, png: Uint8Array, boxes: Box[]): Promise<void> {
+  if (!boxes.length) throw new ConvertError('unsupported', 'Place your signature on the page first.');
+  const image = await doc.embedPng(png);
+  for (const b of boxes) {
+    const page = doc.getPage(b.page);
+    const cb = page.getCropBox();
+    const rotate = normRotation(page.getRotation().angle);
+    // The page as shown is turned a quarter for 90 and 270, so its width and height swap.
+    const [shownW, shownH] = rotate % 180 ? [cb.height, cb.width] : [cb.width, cb.height];
+    // Fit, never stretch: the preview shows the signature contained in its box, and so does the file.
+    const fitted = containBox(b, image.width / image.height, shownW, shownH);
+    const place = imagePlacement(toUserSpace(fitted, { view: [cb.x, cb.y, cb.x + cb.width, cb.y + cb.height], rotate }), rotate);
+    page.drawImage(image, { ...place, rotate: degrees(place.rotate) });
+  }
+}
+
+export type FieldValue = string | boolean | string[];
+
+export interface FieldInfo {
+  /** Full field name: the key in the answers. */
+  name: string;
+  /** The field's tooltip, else the tidied last segment of its name. */
+  label: string;
+  type: 'text' | 'checkbox' | 'dropdown' | 'radio' | 'list';
+  /** Text: string. Checkbox: boolean. Dropdown and radio: the choice ('' if none). List: the chosen ones. */
+  value: FieldValue;
+  /** Dropdown, radio and list choices. */
+  options?: string[];
+  multiline?: boolean;
+  /** A dropdown that accepts typed values. */
+  editable?: boolean;
+  readOnly: boolean;
+}
+
+const XFA_MESSAGE = "This form is built with XFA, which Burrow can't fill. Try Adobe Acrobat Reader.";
+
+/** Form text for a field: its `/TU` tooltip, else `topmostSubform[0].Page1[0].f1_01[0]` tidied to `f1 01`. */
+function fieldLabel(name: string, tooltip: unknown): string {
+  if (tooltip instanceof PDFString || tooltip instanceof PDFHexString) {
+    const text = tooltip.decodeText().trim();
+    if (text) return text;
+  }
+  return name.split('.').pop()!.replace(/\[\d+\]/g, '').replace(/_/g, ' ').trim() || name;
+}
+
+/** The form's fillable fields, in order. Signature and push-button fields aren't listed. */
+export function listFields(doc: PDFDocument): FieldInfo[] {
+  // getForm() strips XFA data, so look for it first.
+  const xfa = !!doc.catalog.getAcroForm()?.dict.has(PDFName.of('XFA'));
+  const form = doc.getForm();
+  const fields = form.getFields();
+  if (xfa && !fields.length) throw new ConvertError('unsupported', XFA_MESSAGE);
+  const out: FieldInfo[] = [];
+  for (const f of fields) {
+    const name = f.getName();
+    const base = { name, label: fieldLabel(name, f.acroField.dict.lookup(PDFName.of('TU'))), readOnly: f.isReadOnly() };
+    if (f instanceof PDFTextField) out.push({ ...base, type: 'text', value: f.getText() ?? '', multiline: f.isMultiline() });
+    else if (f instanceof PDFCheckBox) out.push({ ...base, type: 'checkbox', value: f.isChecked() });
+    else if (f instanceof PDFDropdown) out.push({ ...base, type: 'dropdown', value: f.getSelected()[0] ?? '', options: f.getOptions(), editable: f.isEditable() });
+    else if (f instanceof PDFRadioGroup) out.push({ ...base, type: 'radio', value: f.getSelected() ?? '', options: f.getOptions() });
+    else if (f instanceof PDFOptionList) out.push({ ...base, type: 'list', value: f.getSelected(), options: f.getOptions() });
+  }
+  return out;
+}
+
+const CANT_DRAW = "Some answers use characters this form's font can't show. Use Latin letters and try again.";
+
+/** What the standard fonts that fill in forms can draw: Latin text in WinAnsi (Windows-1252). pdf-lib itself swaps other characters silently. */
+const WIN_ANSI = /^[\t\n\r\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/;
+const drawable = (text: string) => WIN_ANSI.test(text);
+
+/** Applies answers by field name. Read-only and unknown fields are left alone. `flatten` turns the answers into plain page content. */
+export function fillForm(doc: PDFDocument, answers: Record<string, FieldValue>, flatten: boolean): void {
+  // Drops any XFA, so a hybrid form shows the AcroForm fields that are filled here.
+  const form = doc.getForm();
+  for (const [name, v] of Object.entries(answers)) {
+    const f = form.getFieldMaybe(name);
+    if (!f || f.isReadOnly()) continue;
+    if (f instanceof PDFTextField) {
+      if (!drawable(String(v))) throw new ConvertError('unsupported', CANT_DRAW);
+      f.setText(String(v));
+    }
+    else if (f instanceof PDFCheckBox) v ? f.check() : f.uncheck();
+    else if (f instanceof PDFRadioGroup) v === '' ? f.clear() : f.select(String(v));
+    else if (f instanceof PDFOptionList) f.select(v as string[]);
+    else if (f instanceof PDFDropdown) {
+      if (v === '') f.clear();
+      else if (f.getOptions().includes(String(v)) || (f.isEditable() && drawable(String(v)))) f.select(String(v));
+      else if (f.isEditable()) throw new ConvertError('unsupported', CANT_DRAW);
+      else throw new ConvertError('unsupported', `"${fieldLabel(name, f.acroField.dict.lookup(PDFName.of('TU')))}" doesn't have the choice "${v}".`);
+    }
+  }
+  try {
+    form.updateFieldAppearances();
+  } catch {
+    throw new ConvertError('unsupported', CANT_DRAW);
+  }
+  if (flatten) form.flatten();
 }

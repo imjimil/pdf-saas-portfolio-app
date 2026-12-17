@@ -13,6 +13,8 @@ interface Props {
   progress: number;
   label?: string;
   dragging: boolean;
+  /** Smaller once files are in, so a tool's own controls (a page to sign, a form) sit near the top. */
+  compact?: boolean;
   /** What to add, in the empty state; defaults to the general list. */
   hint?: string;
   onFiles: (files: File[]) => void;
@@ -23,7 +25,7 @@ interface Props {
  * The one orchestrated moment: silk threads wrap the file in step with real progress,
  * then the shell parts and the extension widens into its new form.
  */
-export function DropZone({ stage, fromExt, toExt, progress, label, dragging, hint, onFiles, pickerRef }: Props) {
+export function DropZone({ stage, fromExt, toExt, progress, label, dragging, compact, hint, onFiles, pickerRef }: Props) {
   const camRef = useRef<HTMLInputElement>(null);
   const coarse = useMediaQuery('(pointer: coarse)');
   const empty = stage === 'empty';
@@ -42,7 +44,7 @@ export function DropZone({ stage, fromExt, toExt, progress, label, dragging, hin
         'relative isolate overflow-hidden rounded-[2.5rem] border bg-surface transition-[border-color,transform,box-shadow] duration-300',
         'shadow-panel dark:shadow-none',
         dragging ? 'scale-[1.01] border-mulberry-600' : 'border-thread',
-        empty ? 'min-h-[19rem] md:min-h-[24rem]' : 'min-h-[13rem] md:min-h-[17rem]',
+        empty ? 'min-h-[19rem] md:min-h-[24rem]' : compact ? 'min-h-[8.5rem] rounded-[2rem]' : 'min-h-[13rem] md:min-h-[17rem]',
       )}
     >
       <Threads progress={running ? progress : done ? 1 : 0} active={running || done} />
@@ -57,7 +59,7 @@ export function DropZone({ stage, fromExt, toExt, progress, label, dragging, hin
       <input ref={pickerRef} type="file" name="files" multiple className="sr-only" tabIndex={-1} aria-hidden onChange={take} />
       <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden onChange={take} />
 
-      <div className="relative flex min-h-[inherit] flex-col items-center justify-center gap-5 px-6 py-10 text-center">
+      <div className={cn('relative flex min-h-[inherit] flex-col items-center justify-center text-center', compact && !empty ? 'gap-2 px-5 py-5' : 'gap-5 px-6 py-10')}>
         {empty ? (
           <>
             <Mark size={64} className="text-mulberry" />
@@ -80,12 +82,12 @@ export function DropZone({ stage, fromExt, toExt, progress, label, dragging, hin
           <>
             <p
               aria-hidden
-              className="ext text-[clamp(3.5rem,14vw,7rem)] leading-none tracking-[-0.035em] transition-[font-stretch,opacity] duration-700 ease-out-soft"
+              className={cn('ext leading-none tracking-[-0.035em] transition-[font-stretch,opacity] duration-700 ease-out-soft', compact ? 'text-[clamp(2.5rem,9vw,3.75rem)]' : 'text-[clamp(3.5rem,14vw,7rem)]')}
               style={{ fontStretch: running ? '75%' : '100%' }}
             >
               {shown}
             </p>
-            <div className="min-h-12" aria-live="polite">
+            <div className={compact ? 'min-h-11' : 'min-h-12'} aria-live="polite">
               {running && <p className="font-semibold">{label ?? 'Converting'} · {Math.round(progress * 100)}%</p>}
               {done && <p className="font-semibold text-leaf">Done. Your files are ready.</p>}
               {stage === 'ready' && (

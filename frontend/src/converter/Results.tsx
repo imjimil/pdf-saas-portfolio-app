@@ -11,6 +11,17 @@ export function useObjectUrls(files: OutputFile[]) {
   return urls;
 }
 
+/** The size line: just the size, or "before → after (−NN%)" for tools that show a saving. */
+function sizeLine({ bytes, sourceBytes, note }: OutputFile): string {
+  const after = bytes.byteLength;
+  let line = formatSize(after);
+  if (sourceBytes !== undefined) {
+    const change = after >= sourceBytes ? 'no change' : `(−${Math.max(1, Math.round((1 - after / sourceBytes) * 100))}%)`;
+    line = `${formatSize(sourceBytes)} → ${line} ${change}`;
+  }
+  return note ? `${line} · ${note}` : line;
+}
+
 export function Results({ files }: { files: OutputFile[] }) {
   const urls = useObjectUrls(files);
   const shareable = useMemo(() => canShare(files.slice(0, 1)), [files]);
@@ -32,7 +43,7 @@ export function Results({ files }: { files: OutputFile[] }) {
             )}
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{f.name}</span>
-              <span className="text-sm text-ink-soft">{formatSize(f.bytes.byteLength)}</span>
+              <span className="text-sm text-ink-soft">{sizeLine(f)}</span>
             </span>
             {shareable && (
               <button type="button" onClick={() => shareFiles([f])} aria-label={`Share ${f.name}`} className="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-thread">

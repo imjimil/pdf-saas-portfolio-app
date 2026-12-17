@@ -1,8 +1,12 @@
-import { ConvertError } from '../../convert/errors';
+import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
+import { ConvertError, messageFor } from '../../convert/errors';
 import { OUTPUT_BUDGET, outputBudget } from '../../convert/budget';
+import type { Box } from '../../convert/placement';
 import type { InputFile, Job, Options, OutputFile, Progress } from '../../convert/types';
-import { compress, imagesToPdf, merge, openPdf, organize, pageNumbers, parseRanges, protect, saveBytes, split, watermark, type PageSpec } from './ops';
-import { extractText, openPdfJs, reencodeJpeg, renderPage } from './render';
+import { buildPattern, matchBoxes, type FindPattern } from './find';
+import { compress, imagesToPdf, merge, openPdf, organize, pageNumbers, parseRanges, protect, saveBytes, signPdf, split, watermark, fillForm, listFields, type FieldValue, type PageSpec } from './ops';
+import { extractText, openPdfJs, pageTexts, reencodeJpeg, renderPage } from './render';
+import { diffWords, type DiffOp } from '../../convert/diff';
 
 const PDF = 'application/pdf';
 const base = (n: string) => n.replace(/\.[^.]+$/, '') || 'document';
@@ -54,6 +58,40 @@ async function convert(job: Extract<Job, { kind: 'convert' }>, progress: Progres
   throw new ConvertError('unsupported');
 }
 
+/** Page keys that can carry content outside the page's drawing: comments, links, metadata, thumbnails. */
+const PAGE_EXTRAS = ['Annots', 'Metadata', 'PieceInfo', 'Thumb', 'AA'];
+
+/**
+ * Real redaction: each page with boxes is re-rendered to an image with the boxes painted black, and replaces
+ * the page in a fresh document. Other pages are copied without their annotations. A fresh document has no
+ * Info dictionary, outline, attachments, form or scripts, so none of those can carry the redacted text out.
+ */
+async function redact(bytes: ArrayBuffer, src: PDFDocument, o: Options, progress: Progress): Promise<Uint8Array> {
+  const boxes = (o.boxes as Box[] | undefined) ?? [];
+  if (!boxes.length) throw new ConvertError('unsupported', 'Mark something to redact first.');
+  const js = await openPdfJs(bytes, pw(o));
+  const out = await PDFDocument.create();
+  const scale = Number(o.dpi ?? 200) / 72;
+  for (let i = 0; i < js.numPages; i++) {
+    const mine = boxes.filter((b) => b.page === i);
+    if (mine.length) {
+      const jpg = await renderPage(js, i + 1, scale, 'image/jpeg', 0.92, (ctx, w, h) => {
+        ctx.fillStyle = '#000';
+        for (const b of mine) ctx.fillRect(b.x * w, b.y * h, b.w * w, b.h * h);
+      });
+      const { width, height } = (await js.getPage(i + 1)).getViewport({ scale: 1 });
+      out.addPage([width, height]).drawImage(await out.embedJpg(new Uint8Array(await jpg.arrayBuffer())), { x: 0, y: 0, width, height });
+    } else {
+      const [page] = await out.copyPages(src, [i]);
+      for (const key of PAGE_EXTRAS) page.node.delete(PDFName.of(key));
+      out.addPage(page);
+    }
+    progress((i + 1) / js.numPages, `Page ${i + 1} of ${js.numPages}`);
+  }
+  await js.loadingTask.destroy();
+  return saveBytes(out);
+}
+
 async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress): Promise<OutputFile[]> {
   const { files, options: o } = job;
   const name = base(files[0].name);
@@ -61,14 +99,28 @@ async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress)
   if (job.action === 'thumbnails') {
     const doc = await openPdfJs(files[0].bytes, pw(o));
     const out: OutputFile[] = [];
-    for (let n = 1; n <= doc.numPages; n++) {
+    // `pages` (0-based) renders just those, so a page viewer can load what's on screen instead of the whole file.
+    const wanted = Array.isArray(o.pages) ? (o.pages as number[]).filter((i) => i >= 0 && i < doc.numPages).map((i) => i + 1) : Array.from({ length: doc.numPages }, (_, i) => i + 1);
+    for (const [k, n] of wanted.entries()) {
       const page = await doc.getPage(n);
-      const scale = Number(o.maxPx ?? 180) / Math.max(page.view[2], page.view[3]);
-      out.push({ name: `${n}.jpg`, mime: 'image/jpeg', bytes: await (await renderPage(doc, n, scale, 'image/jpeg', 0.7)).arrayBuffer() });
-      progress(n / doc.numPages);
+      const scale = Number(o.maxPx ?? 180) / Math.max(page.view[2] - page.view[0], page.view[3] - page.view[1]);
+      out.push({ name: `${n}.jpg`, mime: 'image/jpeg', bytes: await (await renderPage(doc, n, scale, 'image/jpeg', Number(o.quality ?? 0.7))).arrayBuffer() });
+      progress((k + 1) / wanted.length);
     }
     await doc.loadingTask.destroy();
     return out;
+  }
+
+  if (job.action === 'page-sizes') {
+    // Each page's size as shown (rotation applied), in points: cheap, nothing is rendered.
+    const doc = await openPdfJs(files[0].bytes, pw(o));
+    const sizes: { width: number; height: number }[] = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const { width, height } = (await doc.getPage(n)).getViewport({ scale: 1 });
+      sizes.push({ width, height });
+    }
+    await doc.loadingTask.destroy();
+    return [{ name: 'sizes.json', mime: 'application/json', bytes: buf(new TextEncoder().encode(JSON.stringify(sizes))) }];
   }
 
   if (job.action === 'merge') {
@@ -78,6 +130,45 @@ async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress)
       progress((i + 1) / (files.length + 1));
     }
     return [await pdfOut(`${name} (merged).pdf`, saveBytes(await merge(docs)))];
+  }
+
+  if (job.action === 'compare-text') {
+    // A password error says which file wants it, so the page can ask in the right slot.
+    const open = async (file: InputFile, password: unknown, side: string) => {
+      try {
+        return await openPdfJs(file.bytes, (password as string) || undefined);
+      } catch (e) {
+        if (e instanceof ConvertError && (e.code === 'password-required' || e.code === 'wrong-password')) throw new ConvertError(e.code, `${side}: ${messageFor(e.code)}`);
+        throw e;
+      }
+    };
+    const [docA, docB] = [await open(files[0], o.passwordA, 'Original'), await open(files[1], o.passwordB, 'Changed')];
+    const [a, b] = [await pageTexts(docA, (v) => progress(v / 2)), await pageTexts(docB, (v) => progress(0.5 + v / 2))];
+    await Promise.all([docA.loadingTask.destroy(), docB.loadingTask.destroy()]);
+    // shortcut: pages are paired by number; an inserted page shifts every later pair. Upgrade by aligning on text similarity.
+    const pages: { a: number | null; b: number | null; ops: DiffOp[] }[] = Array.from({ length: Math.max(a.length, b.length) }, (_, i) => ({
+      a: i < a.length ? i + 1 : null,
+      b: i < b.length ? i + 1 : null,
+      ops: diffWords(a[i] ?? '', b[i] ?? ''),
+    }));
+    return [{ name: 'compare.json', mime: 'application/json', bytes: buf(new TextEncoder().encode(JSON.stringify({ pages }))) }];
+  }
+
+  if (job.action === 'find-text') {
+    const re = buildPattern(o.pattern as FindPattern, String(o.query ?? ''));
+    if (!re) throw new ConvertError('unsupported', 'Type the words to find.');
+    const js = await openPdfJs(files[0].bytes, pw(o));
+    const boxes: Box[] = [];
+    for (let n = 1; n <= js.numPages; n++) {
+      const page = await js.getPage(n);
+      const vp = page.getViewport({ scale: 1 });
+      const items = (await page.getTextContent()).items.filter((it): it is Extract<typeof it, { str: string }> => 'str' in it);
+      const toView = (r: number[]) => [...vp.convertToViewportPoint(r[0], r[1]), ...vp.convertToViewportPoint(r[2], r[3])];
+      boxes.push(...matchBoxes(items, re, toView, vp.width, vp.height, n - 1));
+      progress(n / js.numPages);
+    }
+    await js.loadingTask.destroy();
+    return [{ name: 'boxes.json', mime: 'application/json', bytes: buf(new TextEncoder().encode(JSON.stringify(boxes))) }];
   }
 
   const doc = await openPdf(files[0].bytes, pw(o));
@@ -91,9 +182,28 @@ async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress)
       const layout = (o.layout as PageSpec[] | undefined) ?? doc.getPageIndices().map((index) => ({ index, rotate: 0 }));
       return [await pdfOut(`${name}.pdf`, saveBytes(await organize(doc, layout)))];
     }
+    case 'sign': {
+      const placement = o.placement as { png: ArrayLike<number>; boxes: Box[] } | undefined;
+      if (!placement) throw new ConvertError('unsupported', 'Place your signature on the page first.');
+      await signPdf(doc, Uint8Array.from(placement.png), placement.boxes);
+      return [await pdfOut(`${name} (signed).pdf`, saveBytes(doc))];
+    }
+    case 'form-fields':
+      return [{ name: 'fields.json', mime: 'application/json', bytes: buf(new TextEncoder().encode(JSON.stringify(listFields(doc)))) }];
+    case 'fill-form':
+      fillForm(doc, (o.fields ?? {}) as Record<string, FieldValue>, !!o.flatten);
+      return [await pdfOut(`${name} (filled).pdf`, saveBytes(doc))];
+    case 'redact':
+      return [await pdfOut(`${name} (redacted).pdf`, redact(files[0].bytes, doc, o, progress))];
     case 'compress':
+    {
       await compress(doc, (o.level ?? 'balanced') as 'balanced', reencodeJpeg);
-      return [await pdfOut(`${name} (compressed).pdf`, saveBytes(doc))];
+      const bytes = await saveBytes(doc);
+      const input = job.files[0].bytes;
+      // Never hand back a bigger file (a text-only PDF re-saves slightly larger).
+      if (bytes.length >= input.byteLength) return [{ name: `${name} (compressed).pdf`, mime: PDF, bytes: input, note: 'Already small, kept as is' }];
+      return [await pdfOut(`${name} (compressed).pdf`, bytes)];
+    }
     case 'protect':
       return [await pdfOut(`${name} (protected).pdf`, protect(doc, String(o.newPassword ?? ''), { printing: o.printing !== false, copying: !!o.copying, editing: !!o.editing }))];
     case 'unlock':

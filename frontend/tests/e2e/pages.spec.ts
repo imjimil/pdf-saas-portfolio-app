@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { expectNoSeriousA11y } from './helpers';
 
 const vercel = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
-const PAGES = ['/', '/convert/heic-to-jpg', '/formats', '/pdf', '/pdf?action=merge', '/privacy', '/no-such-page'];
+const PAGES = ['/', '/convert/heic-to-jpg', '/formats', '/pdf', '/pdf?action=merge', '/compress', '/image', '/image?action=resize', '/pdf?action=sign', '/privacy', '/compare', '/tools', '/no-such-page'];
 
 /** Client-side navigation: the same router path a link click takes, without reloading the app per page. */
 async function go(page: import('@playwright/test').Page, path: string) {
@@ -76,4 +76,12 @@ test('no horizontal scroll at 320px', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth), p).toBeLessThanOrEqual(320);
   }
+});
+
+test('/tools is the Tools hub, not a redirect', async ({ page }) => {
+  expect(vercel.redirects.find((r: { source: string }) => r.source === '/tools')).toBeUndefined();
+  await page.goto('/tools');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tools');
+  await page.getByRole('navigation', { name: 'PDF tools' }).getByRole('link', { name: /^Merge/ }).click();
+  await expect(page).toHaveURL(/\/pdf\?action=merge$/);
 });

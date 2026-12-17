@@ -29,7 +29,7 @@ test('md to docx output is a zip containing word/document.xml', async ({ page })
   await page.goto('/');
   await addFiles(page, ['sample.md']);
   await page.getByRole('button', { name: /^\.docx/ }).click();
-  await page.getByRole('button', { name: /^convert/i }).click();
+  await page.getByTestId('run').click();
   const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download sample\.docx/i }).click());
   const zip = unzipSync(bytes);
   expect(Object.keys(zip)).toContain('word/document.xml');
@@ -40,7 +40,7 @@ test('docx with image to epub keeps image', async ({ page }) => {
   await page.goto('/');
   await addFiles(page, [{ name: 'trip.docx', mimeType: DOCX, buffer: await docxWithImage() }]);
   await pickTarget(page, 'epub');
-  await page.getByRole('button', { name: /^convert/i }).click();
+  await page.getByTestId('run').click();
   const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download trip\.epub/i }).click());
   const names = Object.keys(unzipSync(bytes));
   expect(names.some((n) => /media\/.*\.png$/.test(n))).toBe(true);
@@ -50,7 +50,7 @@ test('docx to markdown zips the images next to the text', async ({ page }) => {
   await page.goto('/');
   await addFiles(page, [{ name: 'trip.docx', mimeType: DOCX, buffer: await docxWithImage() }]);
   await page.getByRole('button', { name: /^\.md/ }).click();
-  await page.getByRole('button', { name: /^convert/i }).click();
+  await page.getByTestId('run').click();
   const { bytes } = await downloadBytes(page, () => page.getByRole('button', { name: /download all/i }).click());
   const zip = unzipSync(bytes);
   const md = new TextDecoder().decode(zip['trip.md']);
@@ -64,7 +64,7 @@ test('pdf to docx shows simplified-layout note before convert', async ({ page })
   await addFiles(page, [{ name: 'notes.pdf', mimeType: 'application/pdf', buffer: await pdfWithPhoto() }]);
   await page.getByRole('button', { name: /^\.docx/ }).click();
   await expect(page.getByText(/layout is simplified/i)).toBeVisible();
-  await page.getByRole('button', { name: /^convert/i }).click();
+  await page.getByTestId('run').click();
   const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download notes\.docx/i }).click());
   const zip = unzipSync(bytes);
   const xml = new TextDecoder().decode(zip['word/document.xml']);
@@ -77,7 +77,7 @@ test('plain text keeps its line breaks', async ({ page }) => {
   await page.goto('/');
   await addFiles(page, [{ name: 'address.txt', mimeType: 'text/plain', buffer: Buffer.from('Ada Lovelace\n12 St James Square\nLondon\n\nThanks!\n') }]);
   await pickTarget(page, 'html');
-  await page.getByRole('button', { name: /^convert/i }).click();
+  await page.getByTestId('run').click();
   const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download address\.html/i }).click());
   expect(Buffer.from(bytes).toString()).toMatch(/Ada Lovelace<br \/>\s*12 St James Square<br \/>\s*London/);
 });

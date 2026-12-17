@@ -2,7 +2,6 @@ import { useEffect, useId, useRef } from 'react';
 import { HardDriveDownload } from 'lucide-react';
 import { Button } from '../ui/Button';
 
-const LABELS: Record<string, string> = { office: 'Office files' };
 const lowMemory = () => ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 4;
 
 /** Network check for skipping the prompt: only a known, non-cellular connection auto-confirms. */
@@ -12,7 +11,7 @@ export function autoConfirmDownload(): boolean {
 }
 
 /** Asks once before a big engine download. A modal dialog on every screen size: it blocks the conversion. */
-export function EngineDownload({ engine, sizeMB, onConfirm, onCancel }: { engine: string; sizeMB: number; onConfirm: () => void; onCancel: () => void }) {
+export function EngineDownload({ purpose, sizeMB, onConfirm, onCancel }: { purpose: string; sizeMB: number; onConfirm: () => void; onCancel: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const title = useId();
   useEffect(() => void ref.current?.showModal(), []);
@@ -27,9 +26,10 @@ export function EngineDownload({ engine, sizeMB, onConfirm, onCancel }: { engine
       <HardDriveDownload className="mb-3 size-7 text-mulberry-600" aria-hidden />
       <h2 id={title} className="mb-2 text-xl">One-time download</h2>
       <p className="text-ink-soft">
-        Burrow needs a one-time {sizeMB} MB download to convert {LABELS[engine] ?? 'these files'}. It's saved on this device, so next time it works offline.
+        Burrow needs a one-time {sizeMB} MB download to {purpose}. It's saved on this device, so next time it works offline.
       </p>
-      {lowMemory() && <p className="mt-3 text-ink-soft">Works best on a computer: large documents may be too big for this device's memory.</p>}
+      {sizeMB >= 100 && <p className="mt-3 text-ink-soft">That's a big download, so Wi-Fi is best.</p>}
+      {lowMemory() && <p className="mt-3 text-ink-soft">Works best on a computer: big files may be too much for this device's memory.</p>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={onCancel}>Not now</Button>
         <Button onClick={onConfirm} autoFocus>Download {sizeMB} MB</Button>

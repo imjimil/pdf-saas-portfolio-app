@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { PDFDocument, StandardFonts, degrees } from '@cantoo/pdf-lib';
 
 export const fixture = (name: string) => new URL(`../fixtures/${name}`, import.meta.url).pathname;
 
@@ -47,4 +49,28 @@ export async function pickTarget(page: Page, ext: string) {
   const chip = page.getByRole('button', { name: new RegExp(`^\\.${ext}\\b`) });
   if (!(await chip.first().isVisible())) await page.getByRole('button', { name: /^all formats/i }).click();
   await chip.first().click();
+}
+
+/** A PDF with one labelled page per size; `rotate` sets every page's /Rotate, `password` encrypts it. */
+export async function makePdf(sizes: [number, number][], password?: string, rotate = 0) {
+  const d = await PDFDocument.create();
+  const font = await d.embedFont(StandardFonts.Helvetica);
+  sizes.forEach(([w, h], i) => {
+    const page = d.addPage([w, h]);
+    page.drawText(`Page ${i + 1}`, { x: 20, y: h - 40, size: 18, font });
+    page.setRotation(degrees(rotate));
+  });
+  if (password) d.encrypt({ userPassword: password, ownerPassword: password });
+  return Buffer.from(await d.save());
+}
+
+/** The text PDF.js finds on each page, as a reader would see it. */
+export async function pdfPageTexts(bytes: Buffer): Promise<string[]> {
+  const doc = await getDocument({ data: new Uint8Array(bytes) } as never).promise;
+  const texts: string[] = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const { items } = await (await doc.getPage(n)).getTextContent();
+    texts.push(items.map((i) => ('str' in i ? i.str : '')).join(' '));
+  }
+  return texts;
 }
