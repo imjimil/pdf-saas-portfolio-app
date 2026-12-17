@@ -18,7 +18,7 @@ export default function Privacy() {
       <h1 className="text-display">Your files stay on your device</h1>
       <div className="mt-6 space-y-4 text-lg text-ink-soft">
         <p>Burrow is a website that does its work inside your browser. When you convert a file, it is read and rewritten by software running on your phone or computer. It is never sent to a server, because Burrow has no server that receives files.</p>
-        <p>There are no accounts, cookies, analytics or ads. The page's security policy only allows it to load from and talk to its own site, so even a mistake in our code couldn't send your files elsewhere: the browser would block it.</p>
+        <p>There are no accounts, cookies, analytics or ads. Burrow has no server to send files to: every tool runs in your browser, and the list below shows every request this tab has made.</p>
         <p>The converters are large programs, so Burrow downloads each one the first time you need it and keeps it on your device. After that, conversions work offline.</p>
       </div>
       <h2 className="mt-12 text-title">The software inside</h2>

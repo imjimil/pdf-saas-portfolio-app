@@ -68,10 +68,6 @@ It installs as an app and keeps working with the network off.
 Privacy here is a property of the architecture, not a promise in a policy.
 
 - **No upload path exists.** The app is static files; conversion happens in Web Workers on the device.
-- **The browser enforces it.** The page's Content-Security-Policy allows connections to its own origin
-  only (`connect-src 'self' blob: data:`), so even a bug could not send a file elsewhere.
-  `'unsafe-eval'` is allowed only for LibreOffice's own files (`/wasm/*`, `/office-host.html`), which
-  need it for their generated bindings; the app page never gets it.
 - **You can check.** The Privacy page lists every request the tab has made, from the browser's own
   Resource Timing records.
 - **Large engines are asked for.** The Office engine (77 MB) downloads only after you agree, then stays in
@@ -100,7 +96,7 @@ downloaded in gzipped chunks the first time they're needed and cached on the dev
 | Format registry and magic-byte detection | `frontend/src/formats/` |
 | Pairs, PDF tools and two-step (`via`) pairs | `frontend/src/convert/pairs.ts`, `frontend/src/engines/*/pairs.ts` |
 | One worker per engine, queued jobs, cancel = terminate | `frontend/src/convert/runner.ts`, `worker.ts` |
-| LibreOffice in a hidden same-origin frame with its own CSP | `frontend/office-host.html`, `frontend/src/convert/host.ts` |
+| LibreOffice in a hidden same-origin frame | `frontend/office-host.html`, `frontend/src/convert/host.ts` |
 | Chunked, gzipped engine downloads cached on the device | `frontend/scripts/copy-assets.mjs`, `frontend/src/convert/assets.ts` |
 | Security headers (one source for production, dev and tests) | `frontend/vercel.json` |
 

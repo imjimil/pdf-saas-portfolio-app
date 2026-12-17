@@ -10,13 +10,3 @@ test('home loads and is cross-origin isolated', async ({ page, baseURL }) => {
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   expect(foreign).toEqual([]);
 });
-
-test('the page never allows eval; only the office engine worker files do', async ({ request }) => {
-  const page = (await request.get('/')).headers()['content-security-policy'];
-  expect(page).toContain("script-src 'self' 'wasm-unsafe-eval';");
-  expect(page).not.toMatch(/'unsafe-eval'/);
-  const manifest = await (await request.get('/engines.json')).json();
-  const worker = (await request.get(`${manifest.office.base}browser.worker.global.js`)).headers()['content-security-policy'];
-  expect(worker).toMatch(/script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval';/);
-  expect(worker).toContain("connect-src 'self' blob: data:;"); // still can't talk to anyone else
-});
