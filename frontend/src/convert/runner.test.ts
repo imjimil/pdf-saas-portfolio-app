@@ -128,3 +128,16 @@ describe('idle engines', () => {
     }
   });
 });
+
+describe('engines that fail to start', () => {
+  it('are dropped, so a retry starts a fresh one', async () => {
+    let calls = 0;
+    setWorkerFactory(fakeFactory(async () => {
+      if (calls++ === 0) throw new ConvertError('engine-load-failed');
+      return [out('a.json')];
+    }));
+    await expect(runJob('data', job, () => {})).rejects.toMatchObject({ code: 'engine-load-failed' });
+    await runJob('data', job, () => {});
+    expect([created, terminated]).toEqual([2, 1]);
+  });
+});

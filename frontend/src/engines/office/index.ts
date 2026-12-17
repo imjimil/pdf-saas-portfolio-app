@@ -11,6 +11,8 @@ let ready: Promise<WorkerBrowserConverter> | undefined;
 
 
 /** Downloads (or reads from cache) LibreOffice once per worker, then boots it in its own child worker. */
+export const START_TIMEOUT_MS = 90_000;
+
 function converter(progress: Progress) {
   return (ready ??= (async () => {
     const m = (await engineManifest()).office;
@@ -30,7 +32,13 @@ function converter(progress: Progress) {
       sofficeWasm: `cocoon-parts:${JSON.stringify(parts['soffice.wasm'])}`,
       sofficeData: `cocoon-parts:${JSON.stringify(parts['soffice.data'])}`,
     });
-    await c.initialize();
+    // If LibreOffice never finishes starting (seen when several start at once on one machine), say so instead of
+    // showing "Starting" forever; the runner then drops the frame and a retry starts clean.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      c.initialize(),
+      new Promise((_, reject) => (timer = setTimeout(() => reject(new ConvertError('engine-load-failed')), START_TIMEOUT_MS))),
+    ]).finally(() => clearTimeout(timer));
     return c;
   })().catch((e) => {
     ready = undefined;

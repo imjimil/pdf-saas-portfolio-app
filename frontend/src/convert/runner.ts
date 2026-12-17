@@ -79,6 +79,8 @@ function execute(engine: EngineId, job: Job, onProgress: Progress, signal?: Abor
       if (data.type === 'progress') return onProgress(data.value, data.label);
       done();
       if (data.type === 'done') resolve(data.files);
+      // An engine that couldn't start may be half-started: drop it so a retry begins clean.
+      else if (data.code === 'engine-load-failed') kill(new ConvertError(data.code, data.message));
       else reject(new ConvertError(data.code, data.message));
     };
     // A crashed worker (often OOM on phones) can't be reused.

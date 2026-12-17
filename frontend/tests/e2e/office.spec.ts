@@ -6,6 +6,8 @@ import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { addFiles, downloadBytes, fixture } from './helpers';
 
 const require = createRequire(import.meta.url);
+// One LibreOffice at a time per browser: several starting at once on one machine can stall each other.
+test.describe.configure({ mode: 'serial' });
 test.beforeEach(({}, info) => test.skip(info.project.name === 'webkit-ipad', 'phone + desktop cover the office engine; iPad repeats the phone path'));
 test.setTimeout(120_000);
 
