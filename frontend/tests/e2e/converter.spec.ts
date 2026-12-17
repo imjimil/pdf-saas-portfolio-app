@@ -64,6 +64,8 @@ test('keyboard-only: open picker, choose target, convert, download', async ({ pa
   await tabTo(page, browserName, /choose files/i);
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
   await chooser.setFiles(fixture('sample.json'));
+  // Wait for the target picker: tabbing earlier can land on the landing page's ".yaml to .json" link instead.
+  await expect(page.getByRole('button', { name: /^\.yaml/i })).toBeVisible();
   await tabTo(page, browserName, /^\s*\.yaml/i);
   await page.keyboard.press('Enter');
   await tabTo(page, browserName, /^\s*convert/i);
