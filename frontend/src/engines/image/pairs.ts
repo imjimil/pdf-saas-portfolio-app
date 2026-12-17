@@ -63,6 +63,11 @@ export const actions: Action[] = [
     ],
   },
   {
+    // The crop panel shows the image in the page, so only formats every browser can show.
+    ...common, accepts: ['jpg', 'png', 'webp', 'avif', 'gif', 'bmp'], id: 'crop', label: 'Crop', summary: 'Cut an image down to the part you want.',
+    single: true, panel: 'crop',
+  },
+  {
     ...common, id: 'compress-image', label: 'Compress', summary: 'Make images smaller in file size.', showSaving: true,
     options: [
       compressLevel,

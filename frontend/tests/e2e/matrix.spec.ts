@@ -174,7 +174,7 @@ test('every image action produces a valid image', async ({ page }) => {
   expect(ids.length).toBeGreaterThan(0);
   const done: string[] = [];
   for (const id of ids) {
-    await check('jpg', await run(id, { size: '50%' }));
+    await check('jpg', await run(id, { size: '50%', box: { page: 0, x: 0.1, y: 0.1, w: 0.5, h: 0.5 } }));
     done.push(id);
   }
   expect(done.sort()).toEqual(ids.sort());

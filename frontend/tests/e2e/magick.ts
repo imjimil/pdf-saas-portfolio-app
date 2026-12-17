@@ -25,3 +25,11 @@ export function jpgWithGps(): Buffer {
   const jpg = ImageMagick.read(new MagickColor('#6B2A63'), 64, 48, (img) => img.write('JPEG', (d) => Buffer.from(d)));
   return Buffer.concat([jpg.subarray(0, 2), seg, payload, jpg.subarray(2)]);
 }
+
+/** Adds an EXIF orientation tag (1–8) to a JPEG that has none. */
+export function withOrientation(src: Uint8Array, o: number): Uint8Array {
+  const tiff = [0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, o, 0, 0, 0, 0, 0, 0, 0];
+  const body = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+  const len = body.length + 2;
+  return new Uint8Array([0xff, 0xd8, 0xff, 0xe1, len >> 8, len & 0xff, ...body, ...src.subarray(2)]);
+}

@@ -4,6 +4,7 @@ import { ConvertError } from '../../convert/errors';
 import type { Job, Options, OutputFile, Progress } from '../../convert/types';
 import { FORMATS } from '../../formats/formats';
 import { EDIT_OUTPUT, LOSSY } from './pairs';
+import type { Box } from '../../convert/placement';
 import { recompressContainer } from './container';
 import { parseSize, privateInfo, searchQuality } from './tools';
 
@@ -76,7 +77,7 @@ function convertOne(bytes: Uint8Array, from: string, to: string, o: Options, edi
 
 type Done = { bytes: Uint8Array; note?: string };
 
-const SUFFIX: Record<string, string> = { resize: 'resized', 'compress-image': 'compressed', 'compress-office': 'compressed', 'strip-metadata': 'clean', rotate: 'rotated' };
+const SUFFIX: Record<string, string> = { resize: 'resized', crop: 'cropped', 'compress-image': 'compressed', 'compress-office': 'compressed', 'strip-metadata': 'clean', rotate: 'rotated' };
 
 const TURNS: Record<string, Edit> = {
   '90': (img) => img.rotate(90),
@@ -156,6 +157,19 @@ const TOOLS: Record<string, (bytes: Uint8Array, from: string, to: string, o: Opt
   'strip-metadata': (bytes, from, to) => {
     const labels = ImageMagick.read(bytes, fmt(from, READ_AS), (img) => privateInfo((name) => img.getAttribute(name)));
     return { bytes: convertOne(bytes, from, to, { stripMetadata: true })[0], note: labels.length ? `Removed: ${labels.join(', ')}` : 'No private info found' };
+  },
+  crop: (bytes, from, to, o) => {
+    const box = o.box as Box | undefined;
+    if (!box) throw new ConvertError('unsupported', 'Choose the part to keep first.');
+    return {
+      bytes: convertOne(bytes, from, to, o, (img) => {
+        // After autoOrient, so the fractions match what the browser showed.
+        const x = Math.min(img.width - 1, Math.round(box.x * img.width));
+        const y = Math.min(img.height - 1, Math.round(box.y * img.height));
+        img.crop(new MagickGeometry(x, y, Math.max(1, Math.round(box.w * img.width)), Math.max(1, Math.round(box.h * img.height))));
+        img.resetPage();
+      })[0],
+    };
   },
   rotate: (bytes, from, to, o) => {
     const turn = TURNS[String(o.turn)];

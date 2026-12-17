@@ -67,7 +67,7 @@ describe('action registry', () => {
     expect(findAction('organize')?.panel).toBe('pages');
   });
   it('image tools keep the format, except HEIC which becomes JPG', () => {
-    expect(actionsFor('jpg').map((a) => a.id)).toEqual(['resize', 'compress-image', 'strip-metadata', 'rotate']);
+    expect(actionsFor('jpg').map((a) => a.id)).toEqual(['resize', 'crop', 'compress-image', 'strip-metadata', 'rotate']);
     expect(actionsFor('heic').map((a) => actionOutput(a, 'heic'))).toEqual(['jpg', 'jpg', 'jpg', 'jpg']);
     expect(actionsFor('dng')).toEqual([]); // RAW can't be written back
   });

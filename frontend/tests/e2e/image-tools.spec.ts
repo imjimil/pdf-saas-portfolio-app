@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { ImageMagick, MagickColor, MagickImage, MagickImageCollection, MagickFormat } from '@imagemagick/magick-wasm';
-import { addFiles, downloadBytes, openOptions } from './helpers';
-import { initMagick, inspect, jpgWithGps } from './magick';
+import { addFiles, downloadBytes, expectNoSeriousA11y, openOptions } from './helpers';
+import { initMagick, inspect, jpgWithGps, withOrientation } from './magick';
 
 test.beforeAll(initMagick);
 
@@ -94,4 +94,38 @@ test('remove private info drops GPS and says what it removed', async ({ page }) 
   await expect(page.getByText('Removed: location')).toBeVisible();
   const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download trip \(clean\)\.jpg/i }).click());
   expect(inspect(bytes).gps).toBeNull();
+});
+
+test('crop keeps the middle 80% by default', async ({ page }) => {
+  await page.goto('/image?action=crop');
+  await addFiles(page, ['photo.jpg']); // 1600 × 1200
+  await expect(page.getByRole('group', { name: 'Crop 1 on page 1' })).toBeVisible();
+  await expectNoSeriousA11y(page);
+  await page.getByRole('button', { name: /^convert/i }).click();
+  const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download photo \(cropped\)\.jpg/i }).click());
+  expect(inspect(bytes)).toMatchObject({ width: 1280, height: 960 });
+});
+
+test('crop matches what was shown for a portrait phone photo', async ({ page }) => {
+  // photo.jpg has its own EXIF, which would shadow a second tag, so drop it first. Stored landscape, shown portrait.
+  const plain = ImageMagick.read(readFileSync(new URL('../fixtures/photo.jpg', import.meta.url)), (img) => (img.removeProfile('exif'), img.write(MagickFormat.Jpeg, (d) => new Uint8Array(d))));
+  const portrait = Buffer.from(withOrientation(plain, 6));
+  await page.goto('/image?action=crop');
+  await addFiles(page, [{ name: 'tall.jpg', mimeType: 'image/jpeg', buffer: portrait }]);
+  await page.getByRole('button', { name: /^convert/i }).click();
+  const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download tall \(cropped\)\.jpg/i }).click());
+  expect(inspect(bytes)).toMatchObject({ width: 960, height: 1280 }); // 80% of the shown 1200 × 1600
+});
+
+test('crop can be moved and shrunk with buttons', async ({ page }) => {
+  await page.goto('/image?action=crop');
+  await addFiles(page, ['photo.jpg']);
+  await page.getByRole('group', { name: 'Crop 1 on page 1' }).focus();
+  await page.getByRole('button', { name: 'Make crop 1 smaller' }).click();
+  await page.getByRole('button', { name: 'Move crop 1 left' }).click();
+  await page.getByRole('button', { name: /^convert/i }).click();
+  const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download photo \(cropped\)\.jpg/i }).click());
+  const { width } = inspect(bytes);
+  expect(width).toBeLessThan(1280);
+  expect(width).toBeGreaterThan(1000);
 });
