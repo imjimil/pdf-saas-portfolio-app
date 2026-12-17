@@ -1,11 +1,12 @@
 import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
-import { ConvertError } from '../../convert/errors';
+import { ConvertError, messageFor } from '../../convert/errors';
 import { OUTPUT_BUDGET, outputBudget } from '../../convert/budget';
 import type { Box } from '../../convert/placement';
 import type { InputFile, Job, Options, OutputFile, Progress } from '../../convert/types';
 import { buildPattern, matchBoxes, type FindPattern } from './find';
 import { compress, imagesToPdf, merge, openPdf, organize, pageNumbers, parseRanges, protect, saveBytes, signPdf, split, watermark, fillForm, listFields, type FieldValue, type PageSpec } from './ops';
-import { extractText, openPdfJs, reencodeJpeg, renderPage } from './render';
+import { extractText, openPdfJs, pageTexts, reencodeJpeg, renderPage } from './render';
+import { diffWords, type DiffOp } from '../../convert/diff';
 
 const PDF = 'application/pdf';
 const base = (n: string) => n.replace(/\.[^.]+$/, '') || 'document';
@@ -115,6 +116,28 @@ async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress)
       progress((i + 1) / (files.length + 1));
     }
     return [await pdfOut(`${name} (merged).pdf`, saveBytes(await merge(docs)))];
+  }
+
+  if (job.action === 'compare-text') {
+    // A password error says which file wants it, so the page can ask in the right slot.
+    const open = async (file: InputFile, password: unknown, side: string) => {
+      try {
+        return await openPdfJs(file.bytes, (password as string) || undefined);
+      } catch (e) {
+        if (e instanceof ConvertError && (e.code === 'password-required' || e.code === 'wrong-password')) throw new ConvertError(e.code, `${side}: ${messageFor(e.code)}`);
+        throw e;
+      }
+    };
+    const [docA, docB] = [await open(files[0], o.passwordA, 'Original'), await open(files[1], o.passwordB, 'Changed')];
+    const [a, b] = [await pageTexts(docA, (v) => progress(v / 2)), await pageTexts(docB, (v) => progress(0.5 + v / 2))];
+    await Promise.all([docA.loadingTask.destroy(), docB.loadingTask.destroy()]);
+    // shortcut: pages are paired by number; an inserted page shifts every later pair. Upgrade by aligning on text similarity.
+    const pages: { a: number | null; b: number | null; ops: DiffOp[] }[] = Array.from({ length: Math.max(a.length, b.length) }, (_, i) => ({
+      a: i < a.length ? i + 1 : null,
+      b: i < b.length ? i + 1 : null,
+      ops: diffWords(a[i] ?? '', b[i] ?? ''),
+    }));
+    return [{ name: 'compare.json', mime: 'application/json', bytes: buf(new TextEncoder().encode(JSON.stringify({ pages }))) }];
   }
 
   if (job.action === 'find-text') {

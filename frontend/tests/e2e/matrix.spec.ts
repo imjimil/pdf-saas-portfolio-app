@@ -181,3 +181,19 @@ test('every image action produces a valid image', async ({ page }) => {
   }
   expect(done.sort()).toEqual(ids.sort());
 });
+
+test('compare-text pairs pages and diffs them', async ({ page }) => {
+  await ready(page);
+  const pdf = readFileSync(fixture('sample.pdf')).toString('base64');
+  const out = await page.evaluate(async (b64) => {
+    const bytes = () => Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer;
+    const files = [{ name: 'a.pdf', bytes: bytes() }, { name: 'b.pdf', bytes: bytes() }];
+    const [json] = await window.__burrow!.runJob('pdf', { kind: 'action', action: 'compare-text', from: 'pdf', files, options: {} }, () => {});
+    return JSON.parse(new TextDecoder().decode(json.bytes)) as { pages: { a: number | null; b: number | null; ops: { t: string }[] }[] };
+  }, pdf);
+  expect(out.pages.length).toBeGreaterThan(0);
+  for (const [i, p] of out.pages.entries()) {
+    expect([p.a, p.b]).toEqual([i + 1, i + 1]);
+    expect(p.ops.every((o) => o.t === 'same')).toBe(true);
+  }
+});

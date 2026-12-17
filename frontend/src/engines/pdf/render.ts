@@ -55,14 +55,19 @@ export async function renderPage(
   return canvas.convertToBlob({ type, quality });
 }
 
-export async function extractText(doc: PDFDocumentProxy, progress: (v: number) => void): Promise<string> {
+/** The text of each page, in reading order. */
+export async function pageTexts(doc: PDFDocumentProxy, progress: (v: number) => void): Promise<string[]> {
   const pages: string[] = [];
   for (let n = 1; n <= doc.numPages; n++) {
     const tc = await (await doc.getPage(n)).getTextContent();
     pages.push(tc.items.map((it) => ('str' in it ? it.str + (it.hasEOL ? '\n' : '') : '')).join('').replace(/[ \t]+\n/g, '\n').trim());
     progress(n / doc.numPages);
   }
-  return pages.join('\n\n') + '\n';
+  return pages;
+}
+
+export async function extractText(doc: PDFDocumentProxy, progress: (v: number) => void): Promise<string> {
+  return (await pageTexts(doc, progress)).join('\n\n') + '\n';
 }
 
 /** Browser-side JPEG re-encoder for compress(). */
