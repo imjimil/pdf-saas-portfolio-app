@@ -87,6 +87,13 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
     void takeSharedFiles().then((f) => void (f.length && addFiles(f)));
   }, [addFiles]);
 
+  // Opened from the OS ("Open with Burrow"): the installed app hands its files over here.
+  useEffect(() => {
+    window.launchQueue?.setConsumer(async ({ files }) => {
+      if (files.length) addFiles(await Promise.all(files.map((h) => h.getFile())));
+    });
+  }, [addFiles]);
+
   // Page-wide drop, paste, and ⌘/Ctrl+O.
   useEffect(() => {
     let depth = 0;

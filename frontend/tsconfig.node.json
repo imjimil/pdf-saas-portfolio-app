@@ -27,6 +27,8 @@
   "include": [
     "vite.config.ts",
     "playwright.config.ts",
-    "vercel.json"
+    "vercel.json",
+    "src/formats/openable.ts",
+    "src/formats/formats.ts"
   ]
 }

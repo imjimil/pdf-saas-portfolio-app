@@ -30,7 +30,8 @@ test('a file shared from another app opens in the converter', async ({ page }) =
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload(); // controlled from the next load on, as an installed app is
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector<HTMLLinkElement>('link[rel=manifest]')!.href)).json());
-  expect(manifest).toMatchObject({ name: 'Burrow', display: 'standalone', share_target: { action: '/share', method: 'POST' } });
+  expect(manifest).toMatchObject({ name: 'Burrow', display: 'standalone', share_target: { action: '/share', method: 'POST' }, file_handlers: [{ action: '/' }], launch_handler: { client_mode: 'navigate-existing' } });
+  expect(manifest.file_handlers[0].accept['application/pdf']).toEqual(['.pdf']);
   // The share sheet POSTs a form to the share target; the service worker answers it on the device.
   const landed = await page.evaluate(async () => {
     const form = new FormData();
