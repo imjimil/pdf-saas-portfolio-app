@@ -37,6 +37,14 @@ export const EDITABLE = [...WRITE, 'heic'];
 export const EDIT_OUTPUT = { heic: 'jpg' } as const;
 
 const choice = (value: string, label: string) => ({ value, label });
+export const compressLevel: OptionField = {
+  key: 'level', label: 'Compression', type: 'select', default: 'balanced',
+  choices: [choice('light', 'Light (no visible change)'), choice('balanced', 'Balanced'), choice('strong', 'Strong (smallest file)')],
+};
+
+/** Zip-based formats whose pictures Compress can shrink. */
+export const CONTAINERS = ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods', 'epub'];
+
 const common = { engine: 'image', page: 'image', accepts: EDITABLE, output: EDIT_OUTPUT, maxMB: MAX } as const satisfies Partial<Action>;
 
 export const actions: Action[] = [
@@ -57,16 +65,17 @@ export const actions: Action[] = [
   {
     ...common, id: 'compress-image', label: 'Compress', summary: 'Make images smaller in file size.', showSaving: true,
     options: [
-      {
-        key: 'level', label: 'Compression', type: 'select', default: 'balanced',
-        choices: [choice('light', 'Light (no visible change)'), choice('balanced', 'Balanced'), choice('strong', 'Strong (smallest file)')],
-      },
+      compressLevel,
       {
         key: 'target', label: 'Target size', type: 'select', default: 'none', help: 'For JPG, WebP, AVIF and JPEG XL.',
         choices: [choice('none', 'No target'), choice('1000', 'Under 1 MB'), choice('500', 'Under 500 KB'), choice('200', 'Under 200 KB'), choice('100', 'Under 100 KB')],
       },
       strip,
     ],
+  },
+  {
+    id: 'compress-office', label: 'Compress', summary: 'Shrink the pictures inside Office files and e-books.',
+    engine: 'image', accepts: CONTAINERS, showSaving: true, maxMB: 200, options: [compressLevel],
   },
   { ...common, id: 'strip-metadata', label: 'Remove private info', summary: 'Remove location, camera and date info from photos.' },
   {

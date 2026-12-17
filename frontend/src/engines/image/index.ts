@@ -4,6 +4,7 @@ import { ConvertError } from '../../convert/errors';
 import type { Job, Options, OutputFile, Progress } from '../../convert/types';
 import { FORMATS } from '../../formats/formats';
 import { EDIT_OUTPUT, LOSSY } from './pairs';
+import { recompressContainer } from './container';
 import { parseSize, privateInfo, searchQuality } from './tools';
 
 let ready: Promise<void> | undefined;
@@ -75,7 +76,7 @@ function convertOne(bytes: Uint8Array, from: string, to: string, o: Options, edi
 
 type Done = { bytes: Uint8Array; note?: string };
 
-const SUFFIX: Record<string, string> = { resize: 'resized', 'compress-image': 'compressed', 'strip-metadata': 'clean', rotate: 'rotated' };
+const SUFFIX: Record<string, string> = { resize: 'resized', 'compress-image': 'compressed', 'compress-office': 'compressed', 'strip-metadata': 'clean', rotate: 'rotated' };
 
 const TURNS: Record<string, Edit> = {
   '90': (img) => img.rotate(90),
@@ -104,7 +105,7 @@ const sizeLabel = (kb: number) => (kb >= 1000 ? `${kb / 1000} MB` : `${kb} KB`);
 const carriesPrivate = (bytes: Uint8Array, from: string) =>
   ImageMagick.read(bytes, fmt(from, READ_AS), (img) => img.profileNames.some((n) => n !== 'icc' && n !== 'icm') || !!img.getAttribute('comment'));
 
-function compress(bytes: Uint8Array, from: string, to: string, o: Options): Done {
+function compressImage(bytes: Uint8Array, from: string, to: string, o: Options): Done {
   const level = LEVELS[String(o.level)] ?? LEVELS.balanced;
   const strip = o.stripMetadata !== false;
   const shrink: Edit = (img) => {
@@ -146,7 +147,12 @@ const TOOLS: Record<string, (bytes: Uint8Array, from: string, to: string, o: Opt
       if (size) img.resize(new MagickGeometry(size.w, size.h));
     })[0],
   }),
-  'compress-image': (bytes, from, to, o) => compress(bytes, from, to, o),
+  'compress-image': compressImage,
+  'compress-office': (bytes, _from, _to, o) => {
+    const opts = { level: o.level, target: 'none', stripMetadata: true };
+    const out = recompressContainer(bytes, (data, ext) => compressImage(data, ext, ext, opts).bytes);
+    return out.length >= bytes.length ? { bytes, note: 'Already small, kept as is' } : { bytes: out };
+  },
   'strip-metadata': (bytes, from, to) => {
     const labels = ImageMagick.read(bytes, fmt(from, READ_AS), (img) => privateInfo((name) => img.getAttribute(name)));
     return { bytes: convertOne(bytes, from, to, { stripMetadata: true })[0], note: labels.length ? `Removed: ${labels.join(', ')}` : 'No private info found' };
