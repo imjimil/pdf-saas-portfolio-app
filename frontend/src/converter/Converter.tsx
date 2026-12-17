@@ -19,7 +19,7 @@ import { OptionsForm, withDefaults } from './OptionsForm';
 import { Results } from './Results';
 import { PANELS } from './panels';
 import { EngineDownload, autoConfirmDownload } from './EngineDownload';
-import { engineDownloadMB, isEngineCached } from '../convert/assets';
+import { cacheEngine, engineDownloadMB, isEngineCached } from '../convert/assets';
 import { initialState, reducer, type Group } from './state';
 import { dedupe } from './naming';
 import { zipAll } from './zip';
@@ -44,15 +44,18 @@ const panelOf = (g: Group) => {
   return r?.kind === 'action' && r.action.panel ? PANELS[r.action.panel] : undefined;
 };
 
-/** Engines with a big one-time download, asked about before first use. */
-const DOWNLOADED = new Set(['office']);
+/** Engines whose pairs need a big one-time download, with what it's for. The office worker fetches its own files. */
+const DOWNLOADED: Record<string, string> = { office: 'convert Office files' };
 
-/** Engines a group will run: the pair's own, plus the first leg's for a via pair. */
-function enginesFor(g: Group): string[] {
+interface Download { ids: string[]; purpose: string }
+
+/** The big downloads a group's run needs: its pair's engines (the first leg's too, for a via pair), or its action's own list. */
+function downloadsFor(g: Group): Download[] {
   const r = resolve(g);
+  if (r?.kind === 'action') return r.action.downloads ? [r.action.downloads] : [];
   if (r?.kind !== 'pair') return [];
   const first = r.pair.via && findPair(r.pair.from, r.pair.via);
-  return [r.pair.engine, ...(first ? [first.engine] : [])];
+  return [r.pair.engine, ...(first ? [first.engine] : [])].filter((e) => e in DOWNLOADED).map((e) => ({ ids: [e], purpose: DOWNLOADED[e] }));
 }
 
 const PASSWORD: OptionField = { key: 'password', label: 'Password', type: 'password', default: '' };
@@ -139,29 +142,46 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
   const fileCount = todo.reduce((n, g) => n + g.files.length, 0);
   const progress = units ? Object.values(state.progress).reduce((a, b) => a + b, 0) / units : 0;
 
-  const [download, setDownload] = useState<{ engine: string; mb: number; answer: (ok: boolean) => void } | null>(null);
+  const [download, setDownload] = useState<{ purpose: string; mb: number; answer: (ok: boolean) => void } | null>(null);
 
-  /** Resolves true when every big engine this run needs is cached, auto-confirmed, or the person said yes. */
-  async function confirmDownloads(): Promise<boolean> {
-    for (const engine of new Set(todo.flatMap(enginesFor).filter((e) => DOWNLOADED.has(e)))) {
-      const cached = await isEngineCached(engine).catch(() => false);
-      if (cached || autoConfirmDownload()) continue;
-      const mb = await engineDownloadMB(engine).catch(() => 0);
-      const ok = await new Promise<boolean>((answer) => setDownload({ engine, mb, answer }));
+  /**
+   * Asks once for everything this run still has to download. Resolves the missing ids (empty when all are cached),
+   * or null when the person says "Not now". Auto-confirms on a known non-cellular connection.
+   */
+  async function confirmDownloads(): Promise<string[] | null> {
+    const needs = await Promise.all(todo.flatMap(downloadsFor).map(async (d) => ({ ...d, ids: await Promise.all(d.ids.map(async (id) => ((await isEngineCached(id).catch(() => false)) ? null : id))).then((r) => r.filter((id): id is string => !!id)) })));
+    const missing = [...new Set(needs.flatMap((d) => d.ids))];
+    if (!missing.length) return [];
+    if (!autoConfirmDownload()) {
+      const mb = (await Promise.all(missing.map((id) => engineDownloadMB(id).catch(() => 0)))).reduce((a, b) => a + b, 0);
+      const purpose = [...new Set(needs.filter((d) => d.ids.length).map((d) => d.purpose))].join(' and ');
+      const ok = await new Promise<boolean>((answer) => setDownload({ purpose, mb, answer }));
       setDownload(null);
-      if (!ok) return false;
+      if (!ok) return null;
     }
-    return true;
+    return missing;
   }
 
   async function convert() {
-    if (!(await confirmDownloads())) return;
+    const missing = await confirmDownloads();
+    if (!missing) return;
     const ac = new AbortController();
     abort.current = ac;
     dispatch({ type: 'start' });
     const out: OutputFile[] = [];
     let current = '';
     try {
+      // The office worker fetches its own files; the AI files are saved here, so the engine then reads them from the cache.
+      const ai = missing.filter((id) => id.startsWith('ai-'));
+      if (ai.length) {
+        const total = (await Promise.all(ai.map((id) => engineDownloadMB(id)))).reduce((a, b) => a + b, 0);
+        let got = 0;
+        for (const id of ai)
+          await cacheEngine(id, (n) => {
+            got += n;
+            dispatch({ type: 'progress', key: `${todo[0].from}:0`, value: 0, label: `Downloading ${Math.min(total, Math.round(got / 1e6))} of ${total} MB` });
+          });
+      }
       for (const g of todo) {
         current = g.from;
         const r = resolve(g)!;
@@ -323,7 +343,7 @@ export function Converter({ initialTarget, initialAction, hint }: { initialTarge
 
   return (
     <div className={cn('grid gap-6', groups.length > 0 && 'md:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]', !wide && stage !== 'empty' && 'pb-40')}>
-      {download && <EngineDownload engine={download.engine} sizeMB={download.mb} onConfirm={() => download.answer(true)} onCancel={() => download.answer(false)} />}
+      {download && <EngineDownload purpose={download.purpose} sizeMB={download.mb} onConfirm={() => download.answer(true)} onCancel={() => download.answer(false)} />}
       <div className="flex min-w-0 flex-col gap-5">
         <DropZone stage={stage} fromExt={fromExt} toExt={toExt} progress={progress} label={state.label} dragging={dragging} hint={hint} onFiles={addFiles} pickerRef={pickerRef} />
         {stage === 'done' ? (

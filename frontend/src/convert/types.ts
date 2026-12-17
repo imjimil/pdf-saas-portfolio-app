@@ -40,6 +40,8 @@ export interface Action {
   output?: Partial<Record<string, string>>;
   /** A key of PANELS (src/converter/panels.tsx): an interactive panel shown under the target picker. */
   panel?: string;
+  /** Big files (ids from engines.json) to fetch once before this action runs; `purpose` ends the sentence "…download to {purpose}". */
+  downloads?: { ids: string[]; purpose: string };
   /** Results show "before → after (−NN%)" for each file. */
   showSaving?: boolean;
   multiple?: boolean;

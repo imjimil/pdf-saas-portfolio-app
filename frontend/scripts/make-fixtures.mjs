@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
 import * as XLSX from 'xlsx';
-import { initializeImageMagick, ImageMagick, MagickColor, MagickFormat } from '@imagemagick/magick-wasm';
+import { initializeImageMagick, ImageMagick, MagickColor, MagickFormat, MagickGeometry } from '@imagemagick/magick-wasm';
 
 const DIR = new URL('../tests/fixtures/', import.meta.url).pathname;
 const force = process.argv.includes('--force');
@@ -29,6 +29,12 @@ for (const [ext, fmt] of Object.entries(IMAGES)) {
   if (!want(`sample.${ext}`)) continue;
   ImageMagick.read(new MagickColor('#6B2A63'), 96, 64, (img) => img.write(MagickFormat[fmt], (d) => put(`sample.${ext}`, Buffer.from(d))));
 }
+// A small PNG for the AI tools' browser tests, so upscaling stays quick: photo.jpg at 64 × 48.
+if (want('photo-small.png'))
+  ImageMagick.read(readFileSync(out('photo.jpg')), (img) => {
+    img.resize(new MagickGeometry(64, 48)); // photo.jpg is 4:3, so no stretching
+    img.write(MagickFormat.Png, (d) => put('photo-small.png', Buffer.from(d)));
+  });
 put('sample.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64" viewBox="0 0 96 64"><rect width="96" height="64" fill="#3B1238"/><circle cx="48" cy="32" r="20" fill="#F4B23E"/></svg>\n');
 
 // --- text, markup, data ---
