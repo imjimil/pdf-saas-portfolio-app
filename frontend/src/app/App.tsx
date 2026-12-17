@@ -3,6 +3,7 @@ import { Shell } from '../layout/Shell';
 import Home from '../pages/Home';
 import ConvertPair from '../pages/ConvertPair';
 import Formats from '../pages/Formats';
+import Compress from '../pages/Compress';
 import ActionPage from '../pages/ActionPage';
 import Tools from '../pages/Tools';
 import Privacy from '../pages/Privacy';
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="/convert/:pair" element={<ConvertPair />} />
         <Route path="/formats" element={<Formats />} />
         <Route path="/pdf" element={<ActionPage page="pdf" />} />
+        <Route path="/compress" element={<Compress />} />
         <Route path="/image" element={<ActionPage page="image" />} />
         <Route path="/tools" element={<Tools />} />
         <Route path="/privacy" element={<Privacy />} />

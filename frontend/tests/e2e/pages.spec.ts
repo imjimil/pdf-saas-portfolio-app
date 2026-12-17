@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { expectNoSeriousA11y } from './helpers';
 
 const vercel = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
-const PAGES = ['/', '/convert/heic-to-jpg', '/formats', '/pdf', '/pdf?action=merge', '/image', '/image?action=resize', '/privacy', '/tools', '/no-such-page'];
+const PAGES = ['/', '/convert/heic-to-jpg', '/formats', '/pdf', '/pdf?action=merge', '/compress', '/image', '/image?action=resize', '/privacy', '/tools', '/no-such-page'];
 
 /** Client-side navigation: the same router path a link click takes, without reloading the app per page. */
 async function go(page: import('@playwright/test').Page, path: string) {
