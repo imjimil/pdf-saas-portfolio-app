@@ -39,7 +39,9 @@ export function writeTree(to: string, value: unknown, pretty = true): string {
       // TOML needs named keys at the top level; wrap anything else.
       return stringifyToml(isPlainObject(value) ? value : { items: value as never }) + '\n';
     case 'xml': {
-      const rooted = isPlainObject(value) && Object.keys(value).filter((k) => !k.startsWith('?')).length === 1 ? value : { root: Array.isArray(value) ? { item: value } : value };
+      // Already one root element only if there's a single key and it isn't a list (a list writes one element per item).
+      const keys = isPlainObject(value) ? Object.keys(value).filter((k) => !k.startsWith('?')) : [];
+      const rooted = keys.length === 1 && !Array.isArray((value as Record<string, unknown>)[keys[0]]) ? value : { root: Array.isArray(value) ? { item: value } : value };
       return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLBuilder(XML).build(rooted);
     }
   }

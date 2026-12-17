@@ -1,0 +1,9 @@
+[[rows]]
+region = "North"
+sales = 120
+growth = 0.12
+
+[[rows]]
+region = "South"
+sales = 80
+growth = -0.03

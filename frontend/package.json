@@ -12,7 +12,9 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "predev": "node scripts/copy-assets.mjs",
-    "prebuild": "node scripts/copy-assets.mjs"
+    "prebuild": "node scripts/copy-assets.mjs",
+    "fixtures": "node scripts/make-fixtures.mjs",
+    "formats-table": "node scripts/formats-table.mjs"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",

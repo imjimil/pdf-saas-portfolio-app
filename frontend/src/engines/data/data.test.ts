@@ -64,3 +64,14 @@ describe('data engine', () => {
     await expect(convert('json', 'yaml', 'bad.json', enc('{"a": '))).rejects.toMatchObject({ code: 'corrupt' });
   });
 });
+
+describe('xml output has one root element', () => {
+  it('toml array of tables → xml', async () => {
+    const { XMLValidator } = await import('fast-xml-parser');
+    const toml = '[[rows]]\nregion = "North"\n\n[[rows]]\nregion = "South"\n';
+    const [out] = await run({ kind: 'convert', from: 'toml', to: 'xml', files: [{ name: 'a.toml', bytes: new TextEncoder().encode(toml).buffer }], options: {} }, () => {});
+    const xml = new TextDecoder().decode(out.bytes);
+    expect(XMLValidator.validate(xml)).toBe(true);
+    expect(xml).toMatch(/<root>\s*<rows>/);
+  });
+});

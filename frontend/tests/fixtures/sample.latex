@@ -1,0 +1,9 @@
+\documentclass{article}
+\begin{document}
+\section{Quarterly notes}
+Sales \textbf{rose} in the north.
+\begin{itemize}
+\item Two releases
+\item One hire
+\end{itemize}
+\end{document}

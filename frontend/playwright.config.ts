@@ -12,7 +12,7 @@ export default defineConfig({
     { name: 'webkit-ipad', use: { ...devices['iPad Pro 11'] } },
   ],
   webServer: {
-    command: 'npm run build && npm run preview -- --strictPort',
+    command: 'npm run build -- --mode test && npm run preview -- --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,
