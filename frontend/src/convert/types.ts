@@ -40,6 +40,8 @@ export interface Action {
   output?: Partial<Record<string, string>>;
   /** A key of PANELS (src/converter/panels.tsx): an interactive panel shown under the target picker. */
   panel?: string;
+  /** Results show "before → after (−NN%)" for each file. */
+  showSaving?: boolean;
   multiple?: boolean;
   /** Works on exactly one file at a time. */
   single?: boolean;
@@ -58,6 +60,8 @@ export interface OutputFile {
   mime: string;
   /** One plain sentence about this result, shown beside its size (e.g. what was removed). */
   note?: string;
+  /** Size of the file this came from, for tools that show a saving. */
+  sourceBytes?: number;
 }
 
 export type Options = Record<string, unknown>;

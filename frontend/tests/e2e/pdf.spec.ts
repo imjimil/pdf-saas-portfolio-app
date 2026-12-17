@@ -97,6 +97,7 @@ test('compress balanced shrinks a photo-heavy pdf in the browser', async ({ page
   await addFiles(page, [file('photos.pdf', input)]);
   await page.getByRole('button', { name: 'Compress' }).click();
   await page.getByRole('button', { name: /^convert/i }).click();
+  await expect(page.getByText(/→ .* \(−\d+%\)/)).toBeVisible();
   const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download photos \(compressed\)\.pdf/i }).click());
   expect(bytes.length).toBeLessThan(input.length);
   expect((await PDFDocument.load(bytes)).getPageCount()).toBe(3);
@@ -108,4 +109,14 @@ test('a one-file tool with two PDFs says so and keeps Convert disabled', async (
   await page.getByRole('button', { name: 'Organize pages' }).click();
   await expect(page.getByText('Organize pages works on one file at a time. Remove the others, or pick a different tool.')).toBeVisible();
   await expect(page.getByRole('button', { name: /^convert/i })).toBeDisabled();
+});
+
+test('compress shows the saving, and a text-only pdf is kept as it is', async ({ page }) => {
+  const text = await pdf([[300, 400]]);
+  await page.goto('/pdf?action=compress');
+  await addFiles(page, [file('notes.pdf', text)]);
+  await page.getByRole('button', { name: /^convert/i }).click();
+  await expect(page.getByText(/no change · Already small, kept as is/)).toBeVisible();
+  const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download notes \(compressed\)\.pdf/i }).click());
+  expect(Buffer.compare(bytes, text)).toBe(0);
 });

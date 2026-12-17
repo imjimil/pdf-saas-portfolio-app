@@ -33,7 +33,7 @@ export const actions: Action[] = [
   },
   { id: 'organize', label: 'Organize pages', summary: 'Reorder, rotate or delete pages.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', panel: 'pages', single: true, maxMB: MAX },
   {
-    id: 'compress', label: 'Compress', summary: 'Make the file smaller.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', maxMB: MAX,
+    id: 'compress', label: 'Compress', summary: 'Make the file smaller.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', showSaving: true, maxMB: MAX,
     options: [{
       key: 'level', label: 'Compression', type: 'select', default: 'balanced',
       choices: [{ value: 'light', label: 'Light (no quality change)' }, { value: 'balanced', label: 'Balanced' }, { value: 'strong', label: 'Strong (smallest file)' }],

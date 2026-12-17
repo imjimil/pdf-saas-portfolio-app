@@ -55,7 +55,7 @@ export const actions: Action[] = [
     ],
   },
   {
-    ...common, id: 'compress-image', label: 'Compress', summary: 'Make images smaller in file size.',
+    ...common, id: 'compress-image', label: 'Compress', summary: 'Make images smaller in file size.', showSaving: true,
     options: [
       {
         key: 'level', label: 'Compression', type: 'select', default: 'balanced',

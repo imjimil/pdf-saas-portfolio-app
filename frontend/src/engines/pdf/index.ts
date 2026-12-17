@@ -92,8 +92,14 @@ async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress)
       return [await pdfOut(`${name}.pdf`, saveBytes(await organize(doc, layout)))];
     }
     case 'compress':
+    {
       await compress(doc, (o.level ?? 'balanced') as 'balanced', reencodeJpeg);
-      return [await pdfOut(`${name} (compressed).pdf`, saveBytes(doc))];
+      const bytes = await saveBytes(doc);
+      const input = job.files[0].bytes;
+      // Never hand back a bigger file (a text-only PDF re-saves slightly larger).
+      if (bytes.length >= input.byteLength) return [{ name: `${name} (compressed).pdf`, mime: PDF, bytes: input, note: 'Already small, kept as is' }];
+      return [await pdfOut(`${name} (compressed).pdf`, bytes)];
+    }
     case 'protect':
       return [await pdfOut(`${name} (protected).pdf`, protect(doc, String(o.newPassword ?? ''), { printing: o.printing !== false, copying: !!o.copying, editing: !!o.editing }))];
     case 'unlock':
