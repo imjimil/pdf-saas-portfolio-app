@@ -30,7 +30,7 @@ export default function Home() {
       <Seo title="Cocoon" description="Convert photos, PDFs, Office documents, e-books and data files privately in your browser. Nothing is uploaded." canonical="/" />
       <div className="mb-8 max-w-3xl md:mb-12">
         <h1 className="text-display">Turn any file into the one you need.</h1>
-        <p className="mt-4 max-w-xl text-lg text-ink-soft md:text-xl">Everything happens on your device. Your files are never uploaded — it even works in airplane mode.</p>
+        <p className="mt-5 max-w-[34rem] text-lead text-ink-soft">Everything happens on your device. Your files are never uploaded — it even works in airplane mode.</p>
       </div>
       <Converter />
 

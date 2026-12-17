@@ -38,7 +38,7 @@ export function Cocoon({ stage, fromExt, toExt, progress, label, dragging, onFil
     <div
       className={cn(
         'relative isolate overflow-hidden rounded-[2.5rem] border bg-surface transition-[border-color,transform,box-shadow] duration-300',
-        'shadow-[0_24px_60px_-28px_color-mix(in_oklab,var(--color-mulberry)_35%,transparent)]',
+        'shadow-panel dark:shadow-none',
         dragging ? 'scale-[1.01] border-mulberry-600' : 'border-thread',
         empty ? 'min-h-[19rem] md:min-h-[24rem]' : 'min-h-[13rem] md:min-h-[17rem]',
       )}
@@ -60,7 +60,7 @@ export function Cocoon({ stage, fromExt, toExt, progress, label, dragging, onFil
           <>
             <Mark size={64} className="text-mulberry" />
             <div>
-              <p className="font-display text-2xl font-[650] tracking-tight">{coarse ? 'Add your files' : 'Drop files here'}</p>
+              <p className="font-display text-2xl font-semibold tracking-[-0.015em]">{coarse ? 'Add your files' : 'Drop files here'}</p>
               <p className="mt-1 text-ink-soft">PDFs, Word, images, spreadsheets and more. Or paste them.</p>
             </div>
             <div className="flex flex-wrap justify-center gap-3">
@@ -78,7 +78,7 @@ export function Cocoon({ stage, fromExt, toExt, progress, label, dragging, onFil
           <>
             <p
               aria-hidden
-              className="ext text-[clamp(3.5rem,14vw,7rem)] leading-none transition-[font-stretch,opacity] duration-700 ease-out-soft"
+              className="ext text-[clamp(3.5rem,14vw,7rem)] leading-none tracking-[-0.035em] transition-[font-stretch,opacity] duration-700 ease-out-soft"
               style={{ fontStretch: running ? '75%' : '100%' }}
             >
               {shown}
@@ -120,9 +120,11 @@ function Threads({ progress, active }: { progress: number; active: boolean }) {
           </clipPath>
         ))}
       </defs>
-      {paths.map((d) => (
-        <path key={d} d={d} fill="none" stroke="var(--color-thread)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-      ))}
+      {/* Threads only appear while wrapping a file; at rest they read as stray lines. */}
+      {active &&
+        paths.map((d) => (
+          <path key={d} d={d} fill="none" stroke="var(--color-thread)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+        ))}
       {active &&
         paths.map((d, i) => (
           <path key={'p' + d} d={d} clipPath={`url(#${id}${i})`} fill="none" stroke="var(--color-mulberry-600)" strokeWidth={2.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />

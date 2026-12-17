@@ -22,7 +22,7 @@ export function Logo({ size = 30, wordmark = true, spinning, className }: { size
     <span className={cn('inline-flex items-center gap-2 text-mulberry', className)}>
       <Mark size={size} spinning={spinning} />
       {wordmark && (
-        <span className="font-display text-[1.45rem] leading-none font-[680] tracking-[-0.04em]" style={{ fontStretch: '88%' }}>
+        <span className="font-display text-[1.45rem] leading-none font-[650] tracking-[-0.035em]" style={{ fontStretch: '88%' }}>
           cocoon
         </span>
       )}

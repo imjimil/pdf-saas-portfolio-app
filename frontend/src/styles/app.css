@@ -1,6 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/bricolage-grotesque/standard.css';
-@import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
+@import '@fontsource-variable/instrument-sans/wdth.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -8,22 +7,27 @@
 @theme {
   --color-silk: #F7F6FA;
   --color-surface: #FFFFFF;
-  --color-thread: #E7E2EE;
-  --color-mulberry: #3B1238;
+  --color-thread: #D9D2E2;
+  --color-mulberry: #2A0F28;
   --color-mulberry-600: #6B2A63;
-  --color-ink-soft: #6B5868;
+  --color-ink-soft: #5E4D5C;
   --color-marigold: #F4B23E;
   --color-on-marigold: #3B1238;
   --color-leaf: #2F7D5B;
   --color-ember: #C2362F;
 
-  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+  /* One family; headings differ by weight and spacing, not by typeface. Its width axis drives the file-extension moment. */
+  --font-display: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
-  --text-display: clamp(2.5rem, 1.6rem + 4.2vw, 5rem);
-  --text-display--line-height: 1;
-  --text-title: clamp(1.75rem, 1.4rem + 1.6vw, 2.75rem);
-  --text-title--line-height: 1.08;
+  --text-display: clamp(2.375rem, 1.7rem + 3vw, 4.25rem);
+  --text-display--line-height: 1.04;
+  --text-title: clamp(1.625rem, 1.35rem + 1.1vw, 2.25rem);
+  --text-title--line-height: 1.15;
+  --text-lead: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
+  --text-lead--line-height: 1.55;
+
+  --shadow-panel: 0 1px 2px rgb(42 15 40 / 0.06), 0 18px 44px -24px rgb(42 15 40 / 0.22);
 
   --radius-panel: 1.75rem;
   --radius-chip: 1rem;
@@ -32,12 +36,13 @@
 }
 
 .dark {
-  --color-silk: #170D17;
-  --color-surface: #211520;
-  --color-thread: #2C1D2B;
-  --color-mulberry: #F3E9F1;
-  --color-mulberry-600: #D9A6CF;
-  --color-ink-soft: #B9A6B5;
+  /* Near-neutral, so text reads white rather than pink; each layer a visible step lighter than the one below. */
+  --color-silk: #141116;
+  --color-surface: #1F1B23;
+  --color-thread: #48404F;
+  --color-mulberry: #F3F1F5;
+  --color-mulberry-600: #E2B1DA;
+  --color-ink-soft: #C2BAC8;
   --color-leaf: #7BC8A2;
   --color-ember: #FF8A80;
 }
@@ -53,14 +58,14 @@
   }
   body {
     @apply bg-silk font-sans text-mulberry antialiased;
-    font-size: 1rem;
-    line-height: 1.55;
+    font-size: 1.0625rem;
+    line-height: 1.6;
     overflow-x: hidden;
   }
   h1, h2, h3 {
     @apply font-display text-balance;
-    font-weight: 650;
-    letter-spacing: -0.02em;
+    font-weight: 600;
+    letter-spacing: -0.022em;
   }
   :focus-visible {
     outline: 3px solid var(--color-mulberry-600);
@@ -83,9 +88,8 @@
 @utility ext {
   /* File extensions: the brand's type moment. Width axis animates between formats. */
   font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  font-variation-settings: 'wdth' 100;
+  font-weight: 650;
+  letter-spacing: -0.005em;
   font-variant-ligatures: none;
 }
 
