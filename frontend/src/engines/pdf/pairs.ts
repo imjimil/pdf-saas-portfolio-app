@@ -34,6 +34,13 @@ export const actions: Action[] = [
   { id: 'organize', label: 'Organize pages', summary: 'Reorder, rotate or delete pages.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', panel: 'pages', single: true, maxMB: MAX },
   { id: 'sign', label: 'Sign', summary: 'Add your signature anywhere on the page.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', single: true, panel: 'place', maxMB: MAX },
   {
+    id: 'redact', label: 'Redact', summary: 'Black out text and areas for good, not just cover them.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', single: true, panel: 'redact', maxMB: MAX,
+    options: [{
+      key: 'dpi', label: 'Redacted page quality', type: 'select', default: '200',
+      choices: [{ value: '150', label: 'Standard (150 dpi)' }, { value: '200', label: 'Sharp (200 dpi)' }, { value: '300', label: 'Print (300 dpi)' }],
+    }],
+  },
+  {
     id: 'compress', label: 'Compress', summary: 'Make the file smaller.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', showSaving: true, maxMB: MAX,
     options: [{
       key: 'level', label: 'Compression', type: 'select', default: 'balanced',

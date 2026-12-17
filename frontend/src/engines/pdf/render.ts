@@ -33,7 +33,15 @@ export async function openPdfJs(bytes: ArrayBuffer, password?: string): Promise<
   }
 }
 
-export async function renderPage(doc: PDFDocumentProxy, n: number, scale: number, type: 'image/jpeg' | 'image/png', quality: number): Promise<Blob> {
+/** `paint` draws on the finished page before it's encoded (redaction boxes). */
+export async function renderPage(
+  doc: PDFDocumentProxy,
+  n: number,
+  scale: number,
+  type: 'image/jpeg' | 'image/png',
+  quality: number,
+  paint?: (ctx: OffscreenCanvasRenderingContext2D, w: number, h: number) => void,
+): Promise<Blob> {
   const page = await doc.getPage(n);
   const base = page.getViewport({ scale: 1 });
   const vp = page.getViewport({ scale: fitScale(base.width, base.height, scale) });
@@ -43,6 +51,7 @@ export async function renderPage(doc: PDFDocumentProxy, n: number, scale: number
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   await page.render({ canvas: canvas as unknown as HTMLCanvasElement, canvasContext: ctx as unknown as CanvasRenderingContext2D, viewport: vp }).promise;
   page.cleanup();
+  paint?.(ctx, canvas.width, canvas.height);
   return canvas.convertToBlob({ type, quality });
 }
 

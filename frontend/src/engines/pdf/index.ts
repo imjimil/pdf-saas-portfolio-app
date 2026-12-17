@@ -1,7 +1,9 @@
+import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
 import { ConvertError } from '../../convert/errors';
 import { OUTPUT_BUDGET, outputBudget } from '../../convert/budget';
 import type { Box } from '../../convert/placement';
 import type { InputFile, Job, Options, OutputFile, Progress } from '../../convert/types';
+import { buildPattern, matchBoxes, type FindPattern } from './find';
 import { compress, imagesToPdf, merge, openPdf, organize, pageNumbers, parseRanges, protect, saveBytes, signPdf, split, watermark, type PageSpec } from './ops';
 import { extractText, openPdfJs, reencodeJpeg, renderPage } from './render';
 
@@ -55,6 +57,40 @@ async function convert(job: Extract<Job, { kind: 'convert' }>, progress: Progres
   throw new ConvertError('unsupported');
 }
 
+/** Page keys that can carry content outside the page's drawing: comments, links, metadata, thumbnails. */
+const PAGE_EXTRAS = ['Annots', 'Metadata', 'PieceInfo', 'Thumb', 'AA'];
+
+/**
+ * Real redaction: each page with boxes is re-rendered to an image with the boxes painted black, and replaces
+ * the page in a fresh document. Other pages are copied without their annotations. A fresh document has no
+ * Info dictionary, outline, attachments, form or scripts, so none of those can carry the redacted text out.
+ */
+async function redact(bytes: ArrayBuffer, src: PDFDocument, o: Options, progress: Progress): Promise<Uint8Array> {
+  const boxes = (o.boxes as Box[] | undefined) ?? [];
+  if (!boxes.length) throw new ConvertError('unsupported', 'Mark something to redact first.');
+  const js = await openPdfJs(bytes, pw(o));
+  const out = await PDFDocument.create();
+  const scale = Number(o.dpi ?? 200) / 72;
+  for (let i = 0; i < js.numPages; i++) {
+    const mine = boxes.filter((b) => b.page === i);
+    if (mine.length) {
+      const jpg = await renderPage(js, i + 1, scale, 'image/jpeg', 0.92, (ctx, w, h) => {
+        ctx.fillStyle = '#000';
+        for (const b of mine) ctx.fillRect(b.x * w, b.y * h, b.w * w, b.h * h);
+      });
+      const { width, height } = (await js.getPage(i + 1)).getViewport({ scale: 1 });
+      out.addPage([width, height]).drawImage(await out.embedJpg(new Uint8Array(await jpg.arrayBuffer())), { x: 0, y: 0, width, height });
+    } else {
+      const [page] = await out.copyPages(src, [i]);
+      for (const key of PAGE_EXTRAS) page.node.delete(PDFName.of(key));
+      out.addPage(page);
+    }
+    progress((i + 1) / js.numPages, `Page ${i + 1} of ${js.numPages}`);
+  }
+  await js.loadingTask.destroy();
+  return saveBytes(out);
+}
+
 async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress): Promise<OutputFile[]> {
   const { files, options: o } = job;
   const name = base(files[0].name);
@@ -81,6 +117,23 @@ async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress)
     return [await pdfOut(`${name} (merged).pdf`, saveBytes(await merge(docs)))];
   }
 
+  if (job.action === 'find-text') {
+    const re = buildPattern(o.pattern as FindPattern, String(o.query ?? ''));
+    if (!re) throw new ConvertError('unsupported', 'Type the words to find.');
+    const js = await openPdfJs(files[0].bytes, pw(o));
+    const boxes: Box[] = [];
+    for (let n = 1; n <= js.numPages; n++) {
+      const page = await js.getPage(n);
+      const vp = page.getViewport({ scale: 1 });
+      const items = (await page.getTextContent()).items.filter((it): it is Extract<typeof it, { str: string }> => 'str' in it);
+      const toView = (r: number[]) => [...vp.convertToViewportPoint(r[0], r[1]), ...vp.convertToViewportPoint(r[2], r[3])];
+      boxes.push(...matchBoxes(items, re, toView, vp.width, vp.height, n - 1));
+      progress(n / js.numPages);
+    }
+    await js.loadingTask.destroy();
+    return [{ name: 'boxes.json', mime: 'application/json', bytes: buf(new TextEncoder().encode(JSON.stringify(boxes))) }];
+  }
+
   const doc = await openPdf(files[0].bytes, pw(o));
   switch (job.action) {
     case 'split': {
@@ -98,6 +151,8 @@ async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress)
       await signPdf(doc, Uint8Array.from(placement.png), placement.boxes);
       return [await pdfOut(`${name} (signed).pdf`, saveBytes(doc))];
     }
+    case 'redact':
+      return [await pdfOut(`${name} (redacted).pdf`, redact(files[0].bytes, doc, o, progress))];
     case 'compress':
     {
       await compress(doc, (o.level ?? 'balanced') as 'balanced', reencodeJpeg);
