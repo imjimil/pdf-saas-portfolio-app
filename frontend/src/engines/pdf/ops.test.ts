@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { PDFDict, PDFDocument, PDFName, degrees } from '@cantoo/pdf-lib';
-import { openPdf, merge, split, organize, protect, watermark, pageNumbers, compress, imagesToPdf, saveBytes, signPdf } from './ops';
+import { PDFDict, PDFDocument, PDFName, PDFString, degrees } from '@cantoo/pdf-lib';
+import { openPdf, merge, split, organize, protect, watermark, pageNumbers, compress, imagesToPdf, saveBytes, signPdf, listFields, fillForm } from './ops';
 
 const jpg = new Uint8Array(readFileSync(new URL('../../../tests/fixtures/photo.jpg', import.meta.url)));
 const tinyJpg = new Uint8Array(readFileSync(new URL('../../../tests/fixtures/sample.jpg', import.meta.url)));
@@ -148,5 +148,70 @@ describe('signPdf', () => {
     const xobjects = (i: number) => doc.getPage(i).node.Resources()?.lookupMaybe(PDFName.of('XObject'), PDFDict)?.keys().length ?? 0;
     expect([xobjects(0), xobjects(1)]).toEqual([1, 1]); // one image on each signed page
     await expect(signPdf(doc, ONE_PX_PNG, [])).rejects.toMatchObject({ code: 'unsupported' });
+  });
+});
+
+async function formPdf() {
+  const d = await PDFDocument.create();
+  const page = d.addPage([400, 400]);
+  const form = d.getForm();
+  const name = form.createTextField('applicant.name[0]');
+  name.addToPage(page, { x: 20, y: 340, width: 200, height: 20 });
+  name.acroField.dict.set(PDFName.of('TU'), PDFString.of('Full name'));
+  form.createCheckBox('agree').addToPage(page, { x: 20, y: 300, width: 14, height: 14 });
+  const size = form.createDropdown('size');
+  size.addOptions(['S', 'M', 'L']);
+  size.addToPage(page, { x: 20, y: 260, width: 80, height: 20 });
+  const fixed = form.createTextField('ref_no');
+  fixed.setText('A-1');
+  fixed.enableReadOnly();
+  fixed.addToPage(page, { x: 20, y: 220, width: 80, height: 20 });
+  return openPdf((await d.save()).buffer as ArrayBuffer);
+}
+
+describe('forms', () => {
+  it('lists fields with labels, types and values', async () => {
+    const f = listFields(await formPdf());
+    expect(f.map((x) => [x.name, x.label, x.type, x.readOnly])).toEqual([
+      ['applicant.name[0]', 'Full name', 'text', false],
+      ['agree', 'agree', 'checkbox', false],
+      ['size', 'size', 'dropdown', false],
+      ['ref_no', 'ref no', 'text', true],
+    ]);
+    expect(f[2].options).toEqual(['S', 'M', 'L']);
+  });
+
+  it('labels a field with no tooltip from its tidied name', async () => {
+    const d = await PDFDocument.create();
+    d.getForm().createTextField('topmostSubform[0].Page1[0].f1_01[0]').addToPage(d.addPage([200, 200]), { x: 10, y: 10, width: 80, height: 20 });
+    expect(listFields(await openPdf((await d.save()).buffer as ArrayBuffer))[0].label).toBe('f1 01');
+  });
+
+  it('fills, skips read-only and unknown fields, and keeps fields editable by default', async () => {
+    const doc = await formPdf();
+    fillForm(doc, { 'applicant.name[0]': 'Ada Lovelace', agree: true, size: 'M', ref_no: 'HACKED', nope: 'x' }, false);
+    const back = await PDFDocument.load(await saveBytes(doc));
+    const form = back.getForm();
+    expect(form.getTextField('applicant.name[0]').getText()).toBe('Ada Lovelace');
+    expect(form.getCheckBox('agree').isChecked()).toBe(true);
+    expect(form.getDropdown('size').getSelected()).toEqual(['M']);
+    expect(form.getTextField('ref_no').getText()).toBe('A-1');
+  });
+
+  it('flatten removes the fields', async () => {
+    const doc = await formPdf();
+    fillForm(doc, { 'applicant.name[0]': 'Ada' }, true);
+    expect((await PDFDocument.load(await saveBytes(doc))).getForm().getFields()).toHaveLength(0);
+  });
+
+  it('explains answers it cannot draw and choices that do not exist', async () => {
+    await expect(async () => fillForm(await formPdf(), { 'applicant.name[0]': '你好' }, false)).rejects.toMatchObject({ code: 'unsupported', message: expect.stringMatching(/characters/) });
+    await expect(async () => fillForm(await formPdf(), { size: 'XXL' }, false)).rejects.toMatchObject({ message: '"size" doesn\'t have the choice "XXL".' });
+  });
+
+  it('refuses a pure-XFA form', async () => {
+    const doc = await openPdf(await make(1));
+    doc.catalog.getOrCreateAcroForm().dict.set(PDFName.of('XFA'), PDFString.of('<xdp/>')); // an AcroForm with XFA and no fields
+    expect(() => listFields(doc)).toThrow(/XFA/);
   });
 });

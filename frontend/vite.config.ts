@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import vercel from './vercel.json' with { type: 'json' };
-import { fileHandlerAccept } from './src/formats/openable';
+import { fileHandlerAccept } from './src/formats/openable.ts';
 
 // One source of truth: dev and preview send exactly the headers production sends, per path,
 // so e2e tests catch CSP / cross-origin-isolation breakage before deploy.

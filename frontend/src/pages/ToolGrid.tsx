@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { Combine, Crop, EyeOff, FileText, LayoutGrid, ListOrdered, Lock, LockOpen, MapPinOff, Minimize2, PenLine, RotateCw, Scaling, Scissors, Stamp, type LucideIcon } from 'lucide-react';
+import { Combine, Crop, EyeOff, FileText, LayoutGrid, ListOrdered, Lock, LockOpen, MapPinOff, Minimize2, PenLine, RotateCw, Scaling, Scissors, Stamp, TextCursorInput, type LucideIcon } from 'lucide-react';
 import { ACTIONS } from '../convert/pairs';
 import type { Action } from '../convert/types';
 import { cn } from '../lib/cn';
@@ -10,6 +10,7 @@ export const ACTION_ICONS: Record<string, LucideIcon> = {
   organize: LayoutGrid,
   sign: PenLine,
   redact: EyeOff,
+  'fill-form': TextCursorInput,
   compress: Minimize2,
   protect: Lock,
   unlock: LockOpen,

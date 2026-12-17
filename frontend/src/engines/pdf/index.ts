@@ -4,7 +4,7 @@ import { OUTPUT_BUDGET, outputBudget } from '../../convert/budget';
 import type { Box } from '../../convert/placement';
 import type { InputFile, Job, Options, OutputFile, Progress } from '../../convert/types';
 import { buildPattern, matchBoxes, type FindPattern } from './find';
-import { compress, imagesToPdf, merge, openPdf, organize, pageNumbers, parseRanges, protect, saveBytes, signPdf, split, watermark, type PageSpec } from './ops';
+import { compress, imagesToPdf, merge, openPdf, organize, pageNumbers, parseRanges, protect, saveBytes, signPdf, split, watermark, fillForm, listFields, type FieldValue, type PageSpec } from './ops';
 import { extractText, openPdfJs, reencodeJpeg, renderPage } from './render';
 
 const PDF = 'application/pdf';
@@ -151,6 +151,11 @@ async function action(job: Extract<Job, { kind: 'action' }>, progress: Progress)
       await signPdf(doc, Uint8Array.from(placement.png), placement.boxes);
       return [await pdfOut(`${name} (signed).pdf`, saveBytes(doc))];
     }
+    case 'form-fields':
+      return [{ name: 'fields.json', mime: 'application/json', bytes: buf(new TextEncoder().encode(JSON.stringify(listFields(doc)))) }];
+    case 'fill-form':
+      fillForm(doc, (o.fields ?? {}) as Record<string, FieldValue>, !!o.flatten);
+      return [await pdfOut(`${name} (filled).pdf`, saveBytes(doc))];
     case 'redact':
       return [await pdfOut(`${name} (redacted).pdf`, redact(files[0].bytes, doc, o, progress))];
     case 'compress':

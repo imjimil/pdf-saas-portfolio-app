@@ -1,4 +1,4 @@
-import { FORMATS } from './formats';
+import { FORMATS } from './formats.ts';
 
 /** Formats Burrow only writes; registering as a handler for them would offer files it can't open. */
 export const OUTPUT_ONLY = new Set(['sql']);

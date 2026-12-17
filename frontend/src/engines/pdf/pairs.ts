@@ -41,6 +41,10 @@ export const actions: Action[] = [
     }],
   },
   {
+    id: 'fill-form', label: 'Fill in form', summary: 'Type into a PDF form and save it.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', single: true, panel: 'form', maxMB: MAX,
+    options: [{ key: 'flatten', label: 'Lock the answers', type: 'toggle', default: false, help: 'Turns the answers into plain text so they can no longer be changed.' }],
+  },
+  {
     id: 'compress', label: 'Compress', summary: 'Make the file smaller.', engine: 'pdf', accepts: ['pdf'], page: 'pdf', showSaving: true, maxMB: MAX,
     options: [{
       key: 'level', label: 'Compression', type: 'select', default: 'balanced',

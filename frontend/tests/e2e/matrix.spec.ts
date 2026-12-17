@@ -134,6 +134,7 @@ test('every PDF action produces a valid PDF', async ({ page }) => {
     merge: [{}, [pdf, pdf]],
     split: [{ mode: 'every-page' }],
     organize: [{ layout: [{ index: 0, rotate: 90 }] }],
+    'fill-form': [{ fields: {} }],
     redact: [{ boxes: [{ page: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.1 }] }],
     sign: [{ placement: { png: [...ONE_PX_PNG], boxes: [{ page: 0, x: 0.1, y: 0.1, w: 0.3, h: 0.1 }] } }],
     compress: [{}],
