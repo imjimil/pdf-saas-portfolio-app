@@ -1,4 +1,4 @@
-export type EngineId = 'pdf' | 'image' | 'data' | 'docs' | 'office';
+export type EngineId = 'pdf' | 'image' | 'data' | 'docs' | 'office' | 'ai';
 
 export interface OptionField {
   key: string;

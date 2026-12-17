@@ -238,6 +238,10 @@ Burrow stands on the shoulders of the open-source projects above; thank you to e
 them. Camera RAW test samples are CC0 from [raw.pixls.us](https://raw.pixls.us); the XCF sample is a GIMP
 test file (GPL-3.0-or-later).
 
+The on-device AI tools use [onnxruntime-web](https://github.com/microsoft/onnxruntime) (MIT), the ISNet
+general-use model (Apache-2.0, Xuebin Qin et al.) for removing backgrounds, and
+[Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) general-x4v3 (BSD-3-Clause, Xintao Wang et al.) for upscaling.
+
 ## License
 
 [GPL-3.0-or-later](LICENSE), because Burrow bundles pandoc, which is GPL.

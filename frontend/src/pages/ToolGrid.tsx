@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { Combine, Crop, EyeOff, FileText, LayoutGrid, ListOrdered, Lock, LockOpen, MapPinOff, Minimize2, PenLine, RotateCw, Scaling, Scissors, Stamp, TextCursorInput, type LucideIcon } from 'lucide-react';
+import { Combine, Crop, Eraser, EyeOff, FileText, LayoutGrid, ListOrdered, Lock, LockOpen, MapPinOff, Minimize2, PenLine, RotateCw, Scaling, Scissors, Sparkles, Stamp, TextCursorInput, type LucideIcon } from 'lucide-react';
 import { ACTIONS } from '../convert/pairs';
 import type { Action } from '../convert/types';
 import { cn } from '../lib/cn';
@@ -21,6 +21,8 @@ export const ACTION_ICONS: Record<string, LucideIcon> = {
   'compress-image': Minimize2,
   'strip-metadata': MapPinOff,
   rotate: RotateCw,
+  'remove-background': Eraser,
+  upscale: Sparkles,
 };
 
 /** The one card look for things you can open: an icon tile, a name, one line of what it does. */

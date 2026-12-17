@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 export const initMagick = () => initializeImageMagick(readFileSync(require.resolve('@imagemagick/magick-wasm/magick.wasm')));
 
 export const inspect = (bytes: Uint8Array) =>
-  ImageMagick.read(bytes, (img) => ({ format: img.format, width: img.width, height: img.height, gps: img.getAttribute('exif:GPSLatitude') }));
+  ImageMagick.read(bytes, (img) => ({ format: img.format, width: img.width, height: img.height, gps: img.getAttribute('exif:GPSLatitude'), opaque: img.isOpaque }));
 
 /** A magick-made JPEG (no EXIF of its own) with an EXIF APP1 segment holding GPSLatitudeRef N and GPSLatitude 52/1 30/1 0/1. */
 export function jpgWithGps(): Buffer {
@@ -32,4 +32,10 @@ export function withOrientation(src: Uint8Array, o: number): Uint8Array {
   const body = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
   const len = body.length + 2;
   return new Uint8Array([0xff, 0xd8, 0xff, 0xe1, len >> 8, len & 0xff, ...body, ...src.subarray(2)]);
+}
+
+/** A flat grey PNG of any size, for limit tests. */
+export async function bigPng(w: number, h: number): Promise<Buffer> {
+  await initMagick();
+  return ImageMagick.read(new MagickColor('#808080'), w, h, (img) => img.write('PNG', (d) => Buffer.from(d)));
 }
