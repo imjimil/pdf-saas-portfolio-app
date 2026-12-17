@@ -72,3 +72,12 @@ test('pdf to docx shows simplified-layout note before convert', async ({ page })
   expect(xml).toContain('We saw the bridge at dawn.');
   expect(Object.keys(zip).some((n) => n.startsWith('word/media/'))).toBe(true); // the photo came along
 });
+
+test('plain text keeps its line breaks', async ({ page }) => {
+  await page.goto('/');
+  await addFiles(page, [{ name: 'address.txt', mimeType: 'text/plain', buffer: Buffer.from('Ada Lovelace\n12 St James Square\nLondon\n\nThanks!\n') }]);
+  await pickTarget(page, 'html');
+  await page.getByRole('button', { name: /^convert/i }).click();
+  const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download address\.html/i }).click());
+  expect(Buffer.from(bytes).toString()).toMatch(/Ada Lovelace<br \/>\s*12 St James Square<br \/>\s*London/);
+});

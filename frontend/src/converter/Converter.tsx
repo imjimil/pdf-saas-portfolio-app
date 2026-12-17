@@ -194,6 +194,8 @@ export function Converter({ initialTarget, initialAction }: { initialTarget?: st
   const fromExt = groups.length ? groups.map((g) => (g.from === 'unknown' ? '?' : dotExt(g.from))).slice(0, 2).join(' ') : undefined;
   const untargeted = groups.filter((g) => g.from !== 'unknown' && !g.target);
   const tooMany = todo.filter((g) => { const r = resolve(g); return r?.kind === 'action' && r.action.single && g.files.length > 1; });
+  // Organize needs its pages loaded (and opened, if protected) before there's anything to apply.
+  const unorganized = todo.some((g) => g.target === 'action:organize' && !g.options.layout);
   const onLayout = (from: string) => (layout: unknown) => dispatch({ type: 'setOption', from, key: 'layout', value: layout });
 
   const optionsBody = withOptions.map((g) => (
@@ -217,7 +219,7 @@ export function Converter({ initialTarget, initialAction }: { initialTarget?: st
           </Button>
         )}
         {stage === 'ready' && (
-          <Button size="lg" className="flex-1" disabled={!fileCount || tooMany.length > 0} onClick={convert}>
+          <Button size="lg" className="flex-1" disabled={!fileCount || tooMany.length > 0 || unorganized} onClick={convert}>
             {fileCount > 1 ? `Convert ${fileCount} files` : 'Convert'}
           </Button>
         )}
@@ -266,13 +268,22 @@ export function Converter({ initialTarget, initialAction }: { initialTarget?: st
             We can't read this file type yet. See <a className="font-semibold text-mulberry-600 underline" href="/formats">every format Cocoon supports</a>.
           </p>
         ) : (
-          stage !== 'done' && <TargetPicker group={g} onPick={(target) => dispatch({ type: 'setTarget', from: g.from, target })} />
+          stage !== 'done' && (
+            <fieldset disabled={stage === 'running'} className="contents">
+              <TargetPicker group={g} onPick={(target) => dispatch({ type: 'setTarget', from: g.from, target })} />
+            </fieldset>
+          )
         )}
         {g.target === 'action:organize' && stage === 'ready' &&
           (g.files.length > 1 ? (
             <p className="text-ink-soft">Organize works on one PDF at a time. Remove the others, or pick a different action.</p>
           ) : (
-            <PageGrid file={g.files[0]} password={g.options.password as string | undefined} onChange={onLayout(g.from)} />
+            <PageGrid
+              file={g.files[0]}
+              password={g.options.password as string | undefined}
+              onPassword={(value) => dispatch({ type: 'setOption', from: g.from, key: 'password', value })}
+              onChange={onLayout(g.from)}
+            />
           ))}
         {err && err.code !== 'cancelled' && (
           <div role="alert" className="rounded-chip border border-ember/40 p-4 text-ember">

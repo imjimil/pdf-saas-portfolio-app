@@ -38,7 +38,7 @@ export const pairs: Pair[] = [
   ...[...TREE].flatMap((from) =>
     [...TREE].filter((to) => to !== from).map((to) => ({
       from, to, engine: 'data' as const, maxMB: 100, popular: POPULAR.has(`${from}>${to}`), options: to === 'json' ? [pretty] : [],
-      note: to === 'toml' ? 'TOML needs named fields at the top; a top-level list is placed under "items".' : undefined,
+      note: to === 'toml' ? 'TOML has no empty value, so empty (null) fields are left out. A top-level list is placed under "items".' : undefined,
     })),
   ),
 ];

@@ -21,17 +21,39 @@ let createWorker = (engine: EngineId): WorkerLike => {
 export function setWorkerFactory(f: (engine: EngineId) => WorkerLike) {
   createWorker = f;
   pool.clear();
+  for (const t of idle.values()) clearTimeout(t);
+  idle.clear();
 }
 
 const pool = new Map<EngineId, WorkerLike>();
 const queues = new Map<EngineId, Promise<unknown>>();
+const idle = new Map<EngineId, ReturnType<typeof setTimeout>>();
 let nextId = 1;
 
-/** Runs one job on the engine's long-lived worker. Jobs per engine run one at a time (memory). */
+/**
+ * WebAssembly memory never shrinks, so an engine that has converted one big file keeps that memory until it
+ * stops. Idle engines are stopped (and restart from the device cache); on low-memory phones, after every job.
+ */
+export const IDLE_MS = 60_000;
+const lowMemory = () => ((globalThis.navigator as { deviceMemory?: number } | undefined)?.deviceMemory ?? 8) < 4;
+
+function release(engine: EngineId) {
+  const w = pool.get(engine);
+  pool.delete(engine);
+  w?.terminate();
+}
+
+/** Runs one job on the engine's worker. Jobs per engine run one at a time (memory). */
 export function runJob(engine: EngineId, job: Job, onProgress: Progress, signal?: AbortSignal): Promise<OutputFile[]> {
+  clearTimeout(idle.get(engine));
   const prev = queues.get(engine) ?? Promise.resolve();
   const run = prev.catch(() => {}).then(() => execute(engine, job, onProgress, signal));
   queues.set(engine, run);
+  const settle = () => {
+    if (queues.get(engine) !== run) return; // another job is queued behind this one
+    idle.set(engine, setTimeout(() => release(engine), lowMemory() ? 0 : IDLE_MS));
+  };
+  run.then(settle, settle);
   return run;
 }
 

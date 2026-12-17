@@ -1,4 +1,5 @@
 import { ConvertError } from '../../convert/errors';
+import { OUTPUT_BUDGET, outputBudget } from '../../convert/budget';
 import type { InputFile, Job, Options, OutputFile, Progress } from '../../convert/types';
 import { compress, imagesToPdf, merge, openPdf, organize, pageNumbers, parseRanges, protect, saveBytes, split, watermark, type PageSpec } from './ops';
 import { extractText, openPdfJs, reencodeJpeg, renderPage } from './render';
@@ -9,7 +10,7 @@ const buf = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byt
 const pdfOut = async (name: string, bytes: Uint8Array | Promise<Uint8Array>): Promise<OutputFile> => ({ name, mime: PDF, bytes: buf(await bytes) });
 const pw = (o: Options) => (o.password as string) || undefined;
 
-async function toImages(f: InputFile, to: 'jpg' | 'png', o: Options, progress: Progress): Promise<OutputFile[]> {
+async function toImages(f: InputFile, to: 'jpg' | 'png', o: Options, progress: Progress, spend: (bytes: number) => void): Promise<OutputFile[]> {
   const doc = await openPdfJs(f.bytes, pw(o));
   const wanted = o.pages ? parseRanges(String(o.pages), doc.numPages).flat() : [...Array(doc.numPages).keys()];
   const scale = Number(o.dpi ?? 150) / 72;
@@ -19,6 +20,7 @@ async function toImages(f: InputFile, to: 'jpg' | 'png', o: Options, progress: P
     const type = to === 'jpg' ? 'image/jpeg' : 'image/png';
     const blob = await renderPage(doc, idx + 1, scale, type, Number(o.quality ?? 85) / 100);
     const suffix = wanted.length > 1 || doc.numPages > 1 ? `-page-${String(idx + 1).padStart(pad, '0')}` : '';
+    spend(blob.size);
     out.push({ name: `${base(f.name)}${suffix}.${to}`, mime: type, bytes: await blob.arrayBuffer() });
     progress((i + 1) / wanted.length, `Page ${i + 1} of ${wanted.length}`);
   }
@@ -28,7 +30,13 @@ async function toImages(f: InputFile, to: 'jpg' | 'png', o: Options, progress: P
 
 async function convert(job: Extract<Job, { kind: 'convert' }>, progress: Progress): Promise<OutputFile[]> {
   const { from, to, files, options: o } = job;
-  if (from === 'pdf' && (to === 'jpg' || to === 'png')) return (await Promise.all(files.map((f) => toImages(f, to, o, progress)))).flat();
+  if (from === 'pdf' && (to === 'jpg' || to === 'png')) {
+    // One file at a time, sharing one budget: page images are where outputs outgrow a phone.
+    const spend = outputBudget(OUTPUT_BUDGET, 'page images', 'Pick a lower image quality, choose fewer pages, or use a computer.');
+    const out: OutputFile[] = [];
+    for (const f of files) out.push(...(await toImages(f, to, o, progress, spend)));
+    return out;
+  }
   if (from === 'pdf' && to === 'txt') {
     return Promise.all(files.map(async (f) => {
       const doc = await openPdfJs(f.bytes, pw(o));

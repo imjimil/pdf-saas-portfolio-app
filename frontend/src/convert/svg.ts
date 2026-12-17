@@ -1,4 +1,5 @@
 import { ConvertError } from './errors';
+import { fitScale } from './canvas';
 import type { InputFile } from './types';
 
 const PX: Record<string, number> = { '': 1, px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, pt: 96 / 72, pc: 16 };
@@ -30,7 +31,7 @@ export function svgSize(text: string): { width: number; height: number } | null 
 export async function rasterizeSvg(f: InputFile): Promise<InputFile> {
   const size = svgSize(new TextDecoder().decode(f.bytes));
   if (!size) throw new ConvertError('corrupt', `${f.name} isn't a valid SVG file.`);
-  const s = Math.min(1, MAX_SIDE / Math.max(size.width, size.height));
+  const s = fitScale(size.width, size.height, Math.min(1, MAX_SIDE / Math.max(size.width, size.height)));
   const url = URL.createObjectURL(new Blob([f.bytes], { type: 'image/svg+xml' }));
   try {
     const img = new Image();

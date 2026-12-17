@@ -31,6 +31,6 @@ describe('convertPair', () => {
     expect(jobs[0].options).toEqual({ password: 'pw12' }); // the input password opens the first leg
     expect(jobs[1].options).toEqual({ pageSize: 'a4', password: 'pw12' });
     expect(seen).toEqual([0.5, 1]);
-    expect(out[0].name).toBe('x.pdf');
+    expect(out[0].name).toBe('a.pdf'); // one file in, one out: named after the input, not the middle step
   });
 });

@@ -1,6 +1,7 @@
 // The legacy build polyfills newer JS (e.g. Map.getOrInsertComputed) that older Safari and Chrome lack.
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { ConvertError } from '../../convert/errors';
+import { fitScale } from '../../convert/canvas';
 
 let setup: Promise<void> | undefined;
 // Outside a browser (unit tests) there is no origin to fetch cmaps and fonts from; pdf.js then falls back.
@@ -34,7 +35,8 @@ export async function openPdfJs(bytes: ArrayBuffer, password?: string): Promise<
 
 export async function renderPage(doc: PDFDocumentProxy, n: number, scale: number, type: 'image/jpeg' | 'image/png', quality: number): Promise<Blob> {
   const page = await doc.getPage(n);
-  const vp = page.getViewport({ scale });
+  const base = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: fitScale(base.width, base.height, scale) });
   const canvas = new OffscreenCanvas(Math.ceil(vp.width), Math.ceil(vp.height));
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = '#fff'; // PDFs assume white paper; JPEG has no alpha

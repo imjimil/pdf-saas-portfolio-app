@@ -42,6 +42,20 @@ test('organize: rotate page 2 and delete page 3, result has n-1 pages', async ({
   expect(out.getPages().map((p) => p.getRotation().angle)).toEqual([0, 90, 0]);
 });
 
+test('organize a password-protected pdf: open it in the page grid, then organize', async ({ page }) => {
+  await page.goto('/');
+  await addFiles(page, [file('locked.pdf', await pdf([[300, 400], [300, 400], [300, 400]], 'pass1234'))]);
+  await page.getByRole('button', { name: 'Organize pages' }).click();
+  await expect(page.getByRole('button', { name: /^convert/i })).toBeDisabled(); // nothing to organize yet
+  await page.getByLabel('Password').fill('pass1234');
+  await page.getByRole('button', { name: 'Open PDF' }).click();
+  await expect(page.getByRole('img', { name: 'Page 3' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete page 1' }).click();
+  await page.getByRole('button', { name: /^convert/i }).click();
+  const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download locked\.pdf/i }).click());
+  expect((await PDFDocument.load(bytes)).getPageCount()).toBe(2);
+});
+
 test('pdf to jpg returns a zip of pages', async ({ page }) => {
   await page.goto('/');
   await addFiles(page, [file('three.pdf', await pdf([[300, 400], [300, 400], [400, 300]]))]);

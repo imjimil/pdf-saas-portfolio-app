@@ -4,15 +4,17 @@ import { runJob } from '../convert/runner';
 import { toConvertError } from '../convert/errors';
 import type { PageSpec } from '../engines/pdf/ops';
 import { Mark } from '../brand/Logo';
+import { Button } from '../ui/Button';
 import { useObjectUrls } from './Results';
 import type { OutputFile } from '../convert/types';
 
 const btn = 'grid size-11 cursor-pointer place-items-center rounded-full bg-surface/90 text-mulberry hover:bg-thread disabled:opacity-30';
 
 /** Reorder, rotate and delete pages with buttons (no drag required). */
-export function PageGrid({ file, password, onChange }: { file: File; password?: string; onChange: (layout: PageSpec[]) => void }) {
+export function PageGrid({ file, password, onPassword, onChange }: { file: File; password?: string; onPassword: (password: string) => void; onChange: (layout: PageSpec[]) => void }) {
   const [thumbs, setThumbs] = useState<OutputFile[]>([]);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ code: string; message: string }>();
+  const [typed, setTyped] = useState(password ?? '');
   const [layout, setLayout] = useState<PageSpec[]>([]);
   const urls = useObjectUrls(thumbs);
 
@@ -26,7 +28,7 @@ export function PageGrid({ file, password, onChange }: { file: File; password?: 
           setThumbs(t);
           setLayout(t.map((_, index) => ({ index, rotate: 0 })));
         })
-        .catch((e) => live && setError(toConvertError(e).message)),
+        .catch((e) => live && setError(toConvertError(e))),
     );
     return () => void (live = false);
   }, [file, password]);
@@ -35,7 +37,18 @@ export function PageGrid({ file, password, onChange }: { file: File; password?: 
   report.current = onChange;
   useEffect(() => void (layout.length && report.current(layout)), [layout]);
 
-  if (error) return <p className="text-ember">{error}</p>;
+  if (error?.code === 'password-required' || error?.code === 'wrong-password')
+    return (
+      <form className="flex flex-col gap-3" onSubmit={(e) => (e.preventDefault(), typed && onPassword(typed))}>
+        <p className={error.code === 'wrong-password' ? 'text-ember' : 'text-ink-soft'}>{error.message}</p>
+        <label className="flex flex-col gap-1.5 font-semibold">
+          Password
+          <input type="password" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className="h-12 rounded-[0.875rem] border border-thread bg-silk px-4 font-normal text-mulberry" />
+        </label>
+        <Button type="submit" disabled={!typed}>Open PDF</Button>
+      </form>
+    );
+  if (error) return <p className="text-ember">{error.message}</p>;
   if (!thumbs.length)
     return (
       <p className="flex items-center gap-2 text-ink-soft">

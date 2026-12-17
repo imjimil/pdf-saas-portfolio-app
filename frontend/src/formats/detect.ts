@@ -13,15 +13,19 @@ export async function detectFormat(file: File): Promise<string | null> {
   const magic = await fileTypeFromBlob(file).catch(() => undefined);
 
   if (magic) {
-    if (WRAPPERS.has(magic.ext) && byExt) return byExt.id;
     const id = ALIASES[magic.ext] ?? magic.ext;
+    if (WRAPPERS.has(magic.ext)) {
+      // XML is text, so its extension decides; a binary wrapper only trusts an extension that lives inside it.
+      if (byExt && (magic.ext === 'xml' || byExt.container === magic.ext || byExt.id === id)) return byExt.id;
+      return FORMATS[id] ? id : null; // a TIFF named .jpg is a TIFF; a zip named .pdf is unknown
+    }
     if (FORMATS[id]) return id;
-    if (byExt) return byExt.id;
-    return magic.ext === 'xml' ? 'xml' : null;
+    return byExt?.id ?? null;
   }
 
   const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
-  if (head.includes(0)) return null; // binary we don't know
+  // Some image formats (DDS, EXR, HDR, PCX, QOI, ORF) have no signature file-type knows: trust their extension.
+  if (head.includes(0)) return byExt && (byExt.family === 'image' || byExt.family === 'raw') ? byExt.id : null;
   const text = new TextDecoder().decode(head).replace(/^\uFEFF/, '').trimStart();
 
   if ((!byExt || byExt.id === 'json' || byExt.id === 'ndjson') && /^[[{]/.test(text)) return sniffJson(text);

@@ -26,6 +26,8 @@ const note = (from: string, to: string) =>
   [
     RAW.has(from) && 'RAW files are developed with neutral default settings.',
     to === 'ico' && 'Icons are resized to fit 256 × 256.',
+    (from === 'gif' || from === 'webp') && to !== 'gif' && to !== 'webp' && 'Animated images keep their first frame.',
+    from === 'tiff' && to !== 'tiff' && 'Multi-page TIFFs become one image per page.',
     from === 'svg' && 'Drawn at its own size. Linked images and web fonts are not loaded.',
     `Up to ${MAX} MB per image.`,
   ].filter(Boolean).join(' ');
@@ -39,9 +41,13 @@ export const pairs: Pair[] = READ.flatMap((from) =>
   })),
 );
 
-/** Every other image becomes a PDF through PNG; PDF pages become any image through PNG. */
+/**
+ * Every other image becomes a PDF through JPG or PNG; PDF pages become any image through PNG.
+ * Camera photos go through JPG: as PNG, ten iPhone photos make a 200 MB PDF. Formats that may be transparent keep PNG.
+ */
+const PHOTO = new Set(['heic', 'avif', 'jxl', 'jp2', ...RAW]);
 const toPdf = READ.filter((f) => f !== 'jpg' && f !== 'png');
 pairs.push(
-  ...toPdf.map((from): Pair => ({ from, to: 'pdf', engine: 'pdf', via: 'png', batch: true, maxMB: MAX })),
+  ...toPdf.map((from): Pair => ({ from, to: 'pdf', engine: 'pdf', via: PHOTO.has(from) ? 'jpg' : 'png', batch: true, maxMB: MAX })),
   ...WRITE.filter((to) => to !== 'jpg' && to !== 'png').map((to): Pair => ({ from: 'pdf', to, engine: 'image', via: 'png', maxMB: 200, note: 'Each page becomes its own image.' })),
 );

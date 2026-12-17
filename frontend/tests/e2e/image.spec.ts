@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { initializeImageMagick, ImageMagick, MagickColor } from '@imagemagick/magick-wasm';
+import { initializeImageMagick, ImageMagick, MagickColor, MagickFormat, MagickImage, MagickImageCollection } from '@imagemagick/magick-wasm';
 import { PDFDocument } from '@cantoo/pdf-lib';
-import { addFiles, downloadBytes, openOptions } from './helpers';
+import { addFiles, downloadBytes, openOptions, pickTarget } from './helpers';
 
 const require = createRequire(import.meta.url);
 test.beforeAll(async () => initializeImageMagick(readFileSync(require.resolve('@imagemagick/magick-wasm/magick.wasm'))));
@@ -99,4 +99,30 @@ test('heic photos combine into one pdf through png', async ({ page }) => {
   await page.getByRole('button', { name: /^convert 2 files/i }).click();
   const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download sample \+ 1 more\.pdf/i }).click());
   expect((await PDFDocument.load(bytes)).getPageCount()).toBe(2);
+});
+
+/** A collection of solid frames written as one file (multi-page TIFF, multi-size ICO). */
+function frames(format: MagickFormat, sizes: number[]): Buffer {
+  return MagickImageCollection.use((c) => {
+    for (const [i, n] of sizes.entries()) c.push(MagickImage.create(new MagickColor(['#3B1238', '#F4B23E', '#2E7D5B'][i % 3]), n, n));
+    return c.write(format, (d) => Buffer.from(d));
+  });
+}
+
+test('a 3-page TIFF becomes a 3-page PDF', async ({ page }) => {
+  await page.goto('/');
+  await addFiles(page, [{ name: 'scan.tiff', mimeType: 'image/tiff', buffer: frames(MagickFormat.Tiff, [64, 64, 64]) }]);
+  await page.getByRole('button', { name: /^\.pdf/ }).click();
+  await page.getByRole('button', { name: /^convert/i }).click();
+  const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download scan\.pdf/i }).click());
+  expect((await PDFDocument.load(bytes)).getPageCount()).toBe(3);
+});
+
+test('an icon converts from its largest size', async ({ page }) => {
+  await page.goto('/');
+  await addFiles(page, [{ name: 'app.ico', mimeType: 'image/x-icon', buffer: frames(MagickFormat.Ico, [16, 64, 32]) }]);
+  await pickTarget(page, 'png');
+  await page.getByRole('button', { name: /^convert/i }).click();
+  const { bytes } = await downloadBytes(page, () => page.getByRole('link', { name: /download app\.png/i }).click());
+  expect(inspect(bytes).width).toBe(64);
 });

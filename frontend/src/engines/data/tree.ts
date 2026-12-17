@@ -3,7 +3,8 @@ import { parse as parseToml, stringify as stringifyToml } from 'smol-toml';
 import { XMLBuilder, XMLParser, XMLValidator } from 'fast-xml-parser';
 import { ConvertError } from '../../convert/errors';
 
-const XML = { ignoreAttributes: false, attributeNamePrefix: '@_', format: true, suppressEmptyNode: true };
+// Leading zeros (zip codes, ids) and hex-looking text stay text.
+const XML = { ignoreAttributes: false, attributeNamePrefix: '@_', format: true, suppressEmptyNode: true, numberParseOptions: { leadingZeros: false, hex: false, eNotation: false } };
 
 export function readTree(from: string, bytes: ArrayBuffer): unknown {
   const s = new TextDecoder().decode(bytes).replace(/^\uFEFF/, '');

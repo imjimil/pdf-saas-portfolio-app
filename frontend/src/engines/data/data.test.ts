@@ -83,3 +83,41 @@ describe('large tables', () => {
     expect(new TextDecoder().decode(out.bytes).split('\n').length).toBeGreaterThanOrEqual(1_000_001);
   }, 30_000);
 });
+
+const conv = async (from: string, to: string, data: string | ArrayBuffer) => {
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data).buffer : data;
+  const [out] = await run({ kind: 'convert', from, to, files: [{ name: `a.${from}`, bytes }], options: {} }, () => {});
+  return new TextDecoder().decode(out.bytes);
+};
+
+describe('no silent data changes', () => {
+  it('spreadsheet dates keep their calendar day in any time zone', async () => {
+    const tz = process.env.TZ;
+    for (const zone of ['Asia/Tokyo', 'America/Los_Angeles']) {
+      process.env.TZ = zone;
+      const ws = XLSX.utils.aoa_to_sheet([['when', 'at'], [new Date(2024, 2, 15), new Date(2024, 2, 15, 9, 30)]], { cellDates: true });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'S');
+      const csv = await conv('xlsx', 'csv', XLSX.write(wb, { type: 'array', bookType: 'xlsx' }));
+      expect(csv, zone).toContain('2024-03-15,2024-03-15 09:30');
+    }
+    process.env.TZ = tz;
+  });
+  it('long ids stay exact', async () => {
+    expect(await conv('csv', 'json', 'id,v\n12345678901234567891,1.50\n')).toContain('"12345678901234567891"');
+  });
+  it('xml keeps leading zeros', async () => {
+    expect(await conv('xml', 'json', '<a><zip>02134</zip></a>')).toContain('"02134"');
+  });
+  it('duplicate column names are both kept', async () => {
+    const json = JSON.parse(await conv('csv', 'json', 'name,name\nAda,Lovelace\n'));
+    expect(json[0]).toEqual({ name: 'Ada', name_2: 'Lovelace' });
+  });
+});
+
+describe('toml has no empty value', () => {
+  it('pairs into toml warn that empty fields are left out', async () => {
+    const { pairs } = await import('./pairs');
+    for (const p of pairs.filter((q) => q.to === 'toml')) expect(p.note, `${p.from}→toml`).toMatch(/empty .*left out/i);
+  });
+});

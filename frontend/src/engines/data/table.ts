@@ -10,9 +10,25 @@ export interface Table {
 }
 
 const text = (b: ArrayBuffer) => new TextDecoder().decode(b).replace(/^\uFEFF/, '');
+const pad = (n: number) => String(n).padStart(2, '0');
+/** SheetJS makes dates at local time; toISOString() would shift them into UTC (the wrong day east of it). */
+function localDate(d: Date): string {
+  const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const [h, m, sec] = [d.getHours(), d.getMinutes(), d.getSeconds()];
+  return h || m || sec ? `${day} ${pad(h)}:${pad(m)}${sec ? `:${pad(sec)}` : ''}` : day;
+}
+/** Column names must be unique, or records would keep only the last of each. */
+const uniqueColumns = (cols: string[]) => {
+  const seen = new Map<string, number>();
+  return cols.map((c) => {
+    const n = (seen.get(c) ?? 0) + 1;
+    seen.set(c, n);
+    return n === 1 ? c : `${c}_${n}`;
+  });
+};
 const cell = (v: unknown): Cell =>
   v === undefined || v === null ? null
-  : v instanceof Date ? v.toISOString().replace(/T00:00:00\.000Z$/, '')
+  : v instanceof Date ? localDate(v)
   : typeof v === 'object' ? JSON.stringify(v)
   : (v as Cell);
 
@@ -22,7 +38,7 @@ export function fromRecords(data: unknown): Table {
   const list = data as unknown[];
   if (list.every(Array.isArray)) {
     const [head = [], ...rest] = list as unknown[][];
-    return { columns: head.map(String), rows: rest.map((r) => r.map(cell)) };
+    return { columns: uniqueColumns(head.map(String)), rows: rest.map((r) => r.map(cell)) };
   }
   const columns: string[] = [];
   for (const r of list) if (r && typeof r === 'object') for (const k of Object.keys(r)) if (!columns.includes(k)) columns.push(k);
@@ -50,7 +66,8 @@ export function readTables(from: string, bytes: ArrayBuffer, header = true): Tab
       const rows = res.data;
       const width = rows.reduce((w, r) => Math.max(w, r.length), 0); // not Math.max(...rows): WebKit caps argument counts
       const columns = header ? rows.shift() ?? [] : Array.from({ length: width }, (_, i) => `column${i + 1}`);
-      return [{ columns, rows: rows.map((r) => r.map((v) => (/^-?\d+(\.\d+)?$/.test(v) && !/^-?0\d/.test(v) ? Number(v) : v))) }];
+      // A number only if it survives the round trip: long ids and "1.50" stay text, exactly as written.
+      return [{ columns: uniqueColumns(columns), rows: rows.map((r) => r.map((v) => (/^-?\d+(\.\d+)?$/.test(v) && String(Number(v)) === v ? Number(v) : v))) }];
     }
     case 'json': {
       const v = parseJson(text(bytes), 'JSON');

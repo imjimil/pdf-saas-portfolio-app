@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { runJob, setWorkerFactory, checkSize, type WorkerLike } from './runner';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { runJob, setWorkerFactory, checkSize, IDLE_MS, type WorkerLike } from './runner';
 import { ConvertError, toConvertError } from './errors';
 import type { Job, OutputFile } from './types';
 
@@ -105,5 +105,26 @@ describe('toConvertError', () => {
     expect(toConvertError(new RangeError('WebAssembly.Memory(): could not allocate memory')).code).toBe('out-of-memory');
     expect(toConvertError(new Error('Aborted(OOM)')).code).toBe('out-of-memory');
     expect(toConvertError('weird').code).toBe('unknown');
+  });
+});
+
+describe('idle engines', () => {
+  it('an engine idle for IDLE_MS is shut down to give its memory back; the next job starts a fresh one', async () => {
+    vi.useFakeTimers();
+    try {
+      setWorkerFactory(fakeFactory(async () => [out('a.json')]));
+      await runJob('data', job, () => {});
+      await vi.advanceTimersByTimeAsync(IDLE_MS / 2);
+      await runJob('data', job, () => {}); // reused within the window, and the timer restarts
+      expect([created, terminated]).toEqual([1, 0]);
+      await vi.advanceTimersByTimeAsync(IDLE_MS - 1);
+      expect(terminated).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(terminated).toBe(1);
+      await runJob('data', job, () => {});
+      expect(created).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

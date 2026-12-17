@@ -16,7 +16,8 @@ const pandoc = () =>
     }));
 
 /** Cocoon format id → pandoc reader / writer name, where they differ. */
-const READER: Record<string, string> = { md: 'markdown', txt: 'markdown' };
+// Plain text keeps every line break (addresses, lists, poems); it's escaped before pandoc reads it.
+const READER: Record<string, string> = { md: 'markdown', txt: 'markdown+hard_line_breaks' };
 const WRITER: Record<string, string> = { md: 'gfm', txt: 'plain' };
 const BINARY_OUT = new Set(['docx', 'odt', 'epub', 'pptx']);
 const BINARY_IN = new Set(['docx', 'odt', 'epub']);

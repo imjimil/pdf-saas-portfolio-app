@@ -95,3 +95,45 @@ describe('pdf ops', () => {
     expect(a4.getPage(0).getSize().width).toBeCloseTo(841.89, 0); // landscape photo → landscape A4
   });
 });
+
+/** photo.jpg with an EXIF orientation tag, as phones write portrait photos (6 = rotate 90° clockwise). */
+function withOrientation(src: Uint8Array, o: number): Uint8Array {
+  const tiff = [0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, o, 0, 0, 0, 0, 0, 0, 0];
+  const body = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+  const len = body.length + 2;
+  return new Uint8Array([0xff, 0xd8, 0xff, 0xe1, len >> 8, len & 0xff, ...body, ...src.subarray(2)]);
+}
+
+describe('real-world PDFs and photos', () => {
+  it('a PDF with only an owner password (opens without one) can be edited', async () => {
+    const d = await PDFDocument.load(await make(3));
+    d.encrypt({ userPassword: '', ownerPassword: 'owner-secret', permissions: { copying: false } });
+    const locked = (await d.save()).buffer as ArrayBuffer;
+    const doc = await openPdf(locked);
+    expect(doc.getPageCount()).toBe(3);
+    expect(await pageCount(await saveBytes(doc))).toBe(3);
+  });
+
+  it('Add password sets a separate owner password, so the permission toggles hold', async () => {
+    const doc = await openPdf(await make(1));
+    let seen: { userPassword?: string; ownerPassword?: string } = {};
+    const real = doc.encrypt.bind(doc);
+    doc.encrypt = (o) => ((seen = o), real(o));
+    await protect(doc, 'open-sesame', { copying: false, editing: false });
+    expect(seen.userPassword).toBe('open-sesame');
+    expect(seen.ownerPassword).not.toBe('open-sesame');
+    expect(seen.ownerPassword!.length).toBeGreaterThanOrEqual(32);
+  });
+
+  it('portrait phone photos (EXIF orientation 6) become portrait pages', async () => {
+    const plain = await imagesToPdf([{ bytes: jpg, type: 'jpg' }], { pageSize: 'fit', margin: 0 });
+    const { width, height } = plain.getPage(0).getSize();
+    expect(width).toBeGreaterThan(height); // the fixture is landscape as stored
+    for (const o of [6, 8]) {
+      const fit = await imagesToPdf([{ bytes: withOrientation(jpg, o), type: 'jpg' }], { pageSize: 'fit', margin: 0 });
+      expect(fit.getPage(0).getSize(), `orientation ${o}`).toEqual({ width: height, height: width });
+      const a4 = await imagesToPdf([{ bytes: withOrientation(jpg, o), type: 'jpg' }], { pageSize: 'a4', margin: 24 });
+      expect(a4.getPage(0).getSize().height).toBeGreaterThan(a4.getPage(0).getSize().width);
+    }
+  });
+});

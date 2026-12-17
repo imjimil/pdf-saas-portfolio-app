@@ -8,8 +8,17 @@ export async function openPdf(bytes: ArrayBuffer, password?: string): Promise<PD
   const head = new TextDecoder('latin1').decode(new Uint8Array(bytes, 0, Math.min(1024, bytes.byteLength)));
   if (!head.includes('%PDF-')) throw new ConvertError('corrupt', "This file isn't a PDF.");
   let doc: PDFDocument;
+  let encrypted = !!password;
+  const load = (pw?: string) => PDFDocument.load(bytes, { password: pw, updateMetadata: false });
   try {
-    doc = await PDFDocument.load(bytes, { password: password || undefined, updateMetadata: false });
+    try {
+      doc = await load(password || undefined);
+    } catch (e) {
+      if (password || !/is encrypted/i.test((e as Error).message ?? '')) throw e;
+      // Files with only an owner password (bank statements, tickets) open with an empty one.
+      doc = await load('');
+      encrypted = true;
+    }
   } catch (e) {
     const name = (e as Error).constructor?.name;
     const msg = (e as Error).message ?? '';
@@ -17,7 +26,7 @@ export async function openPdf(bytes: ArrayBuffer, password?: string): Promise<PD
     if (/password/i.test(msg)) throw new ConvertError(password ? 'wrong-password' : 'password-required');
     throw new ConvertError('corrupt', "This PDF looks damaged and couldn't be opened. Try exporting it again.");
   }
-  if (!password) return doc;
+  if (!encrypted) return doc;
   // pdf-lib keeps the /Encrypt entry on re-save even after decrypting; copying pages into a fresh document drops it.
   const fresh = await PDFDocument.create();
   for (const p of await fresh.copyPages(doc, doc.getPageIndices())) fresh.addPage(p);
@@ -82,7 +91,8 @@ export async function protect(doc: PDFDocument, password: string, perms: Permiss
   if (!password || password.length < MIN_PASSWORD) throw new ConvertError('unsupported', `The password must be at least ${MIN_PASSWORD} characters.`);
   doc.encrypt({
     userPassword: password,
-    ownerPassword: password,
+    // A random owner password: if it were the open password, anyone opening the file would get full rights.
+    ownerPassword: [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join(''),
     permissions: {
       printing: perms.printing === false ? false : 'highResolution',
       copying: !!perms.copying,
@@ -164,20 +174,56 @@ export async function compress(doc: PDFDocument, level: CompressLevel, reencode:
 
 const SIZES = { a4: [595.28, 841.89], letter: [612, 792] } as const;
 
+/**
+ * Clockwise quarter turns a JPG's EXIF orientation asks for (phones store portrait photos sideways + a tag).
+ * shortcut: mirrored orientations (2, 4, 5, 7) are turned but not flipped; they're rare outside scanners.
+ */
+export function quarterTurns(jpg: Uint8Array): number {
+  const v = new DataView(jpg.buffer, jpg.byteOffset, jpg.byteLength);
+  for (let i = 2; i + 4 < jpg.length && jpg[i] === 0xff; ) {
+    const marker = jpg[i + 1];
+    const len = v.getUint16(i + 2);
+    if (marker === 0xda) break; // image data starts: no EXIF before it
+    if (marker === 0xe1 && v.getUint32(i + 4) === 0x45786966) {
+      const t = i + 10; // TIFF header
+      const le = v.getUint16(t) === 0x4949;
+      const ifd = t + v.getUint32(t + 4, le);
+      for (let n = v.getUint16(ifd, le), k = 0; k < n; k++) {
+        const entry = ifd + 2 + k * 12;
+        if (v.getUint16(entry, le) !== 0x0112) continue;
+        return ({ 3: 2, 4: 2, 5: 1, 6: 1, 7: 3, 8: 3 } as Record<number, number>)[v.getUint16(entry + 8, le)] ?? 0;
+      }
+      return 0;
+    }
+    i += 2 + len;
+  }
+  return 0;
+}
+
 export async function imagesToPdf(images: { bytes: Uint8Array; type: 'jpg' | 'png' }[], o: { pageSize: 'fit' | 'a4' | 'letter'; margin: number }): Promise<PDFDocument> {
   const doc = await PDFDocument.create();
   for (const img of images) {
     const e = img.type === 'jpg' ? await doc.embedJpg(img.bytes) : await doc.embedPng(img.bytes);
+    const turn = img.type === 'jpg' ? quarterTurns(img.bytes) : 0;
+    const [iw, ih] = turn % 2 ? [e.height, e.width] : [e.width, e.height]; // size as the photo is meant to be seen
+    let page: PDFPage;
+    let box: { x: number; y: number; w: number; h: number };
     if (o.pageSize === 'fit') {
-      doc.addPage([e.width + o.margin * 2, e.height + o.margin * 2]).drawImage(e, { x: o.margin, y: o.margin, width: e.width, height: e.height });
-      continue;
+      page = doc.addPage([iw + o.margin * 2, ih + o.margin * 2]);
+      box = { x: o.margin, y: o.margin, w: iw, h: ih };
+    } else {
+      const [a, b] = SIZES[o.pageSize];
+      const [pw, ph] = iw > ih ? [b, a] : [a, b]; // follow the photo's orientation
+      const s = Math.min((pw - o.margin * 2) / iw, (ph - o.margin * 2) / ih);
+      page = doc.addPage([pw, ph]);
+      box = { x: (pw - iw * s) / 2, y: (ph - ih * s) / 2, w: iw * s, h: ih * s };
     }
-    const [a, b] = SIZES[o.pageSize];
-    const [pw, ph] = e.width > e.height ? [b, a] : [a, b]; // follow the photo's orientation
-    const s = Math.min((pw - o.margin * 2) / e.width, (ph - o.margin * 2) / e.height, 1e9);
-    const w = e.width * s;
-    const h = e.height * s;
-    doc.addPage([pw, ph]).drawImage(e, { x: (pw - w) / 2, y: (ph - h) / 2, width: w, height: h });
+    // pdf-lib rotates about the image's corner, counterclockwise; place that corner so the turned image fills the box.
+    const { x, y, w, h } = box;
+    if (turn === 1) page.drawImage(e, { x, y: y + h, width: h, height: w, rotate: degrees(-90) });
+    else if (turn === 2) page.drawImage(e, { x: x + w, y: y + h, width: w, height: h, rotate: degrees(180) });
+    else if (turn === 3) page.drawImage(e, { x: x + w, y, width: h, height: w, rotate: degrees(90) });
+    else page.drawImage(e, { x, y, width: w, height: h });
   }
   return doc;
 }

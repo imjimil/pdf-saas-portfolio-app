@@ -38,7 +38,18 @@ describe('pair registry', () => {
 
   it('a via pair shows its final leg options', () => {
     const via = PAIRS.find((p) => p.from === 'heic' && p.to === 'pdf')!;
-    expect(via.via).toBe('png');
-    expect(via.options?.map((o) => o.key)).toEqual(findPair('png', 'pdf')!.options!.map((o) => o.key));
+    expect(via.via).toBe('jpg');
+    expect(via.options?.map((o) => o.key)).toEqual(findPair('jpg', 'pdf')!.options!.map((o) => o.key));
+  });
+});
+
+describe('photo-friendly routes', () => {
+  it('camera photos reach PDF through JPG (small files); images that may be transparent through PNG', () => {
+    for (const f of ['heic', 'avif', 'jxl', 'jp2', 'dng', 'cr2', 'nef', 'arw']) expect(findPair(f, 'pdf')?.via, f).toBe('jpg');
+    for (const f of ['webp', 'gif', 'tiff', 'bmp', 'psd', 'svg']) expect(findPair(f, 'pdf')?.via, f).toBe('png');
+  });
+  it('animated → still image pairs say only the first frame is kept', () => {
+    for (const f of ['gif', 'webp']) for (const t of ['png', 'jpg']) expect(findPair(f, t)?.note, `${f}→${t}`).toMatch(/first frame/i);
+    expect(findPair('gif', 'webp')?.note ?? '').not.toMatch(/first frame/i);
   });
 });

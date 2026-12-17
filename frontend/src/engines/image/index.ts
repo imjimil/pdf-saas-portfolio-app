@@ -1,4 +1,4 @@
-import { initializeImageMagick, ImageMagick, MagickImageCollection, MagickColor, MagickGeometry, AlphaAction, type IMagickImage, type MagickFormat } from '@imagemagick/magick-wasm';
+import { initializeImageMagick, ImageMagick, MagickImageCollection, MagickColor, MagickGeometry, MagickReadSettings, AlphaAction, type IMagickImage, type MagickFormat } from '@imagemagick/magick-wasm';
 import wasmUrl from '@imagemagick/magick-wasm/magick.wasm?url';
 import { ConvertError } from '../../convert/errors';
 import type { Job, Options, OutputFile, Progress } from '../../convert/types';
@@ -40,19 +40,31 @@ function prepare(img: IMagickImage, to: string, o: Options) {
   if (LOSSY.has(to)) img.quality = Number(o.quality ?? 85);
 }
 
-function convertOne(bytes: Uint8Array, from: string, to: string, o: Options): Uint8Array {
-  if (ANIMATED.has(from) && ANIMATED.has(to)) {
-    return MagickImageCollection.use((frames) => {
-      frames.read(bytes);
-      frames.coalesce();
+/** One output per input, except a multi-page TIFF going to a single-image format: one per page. */
+function convertOne(bytes: Uint8Array, from: string, to: string, o: Options): Uint8Array[] {
+  if ((ANIMATED.has(from) && ANIMATED.has(to)) || (from === 'tiff' && to === 'tiff')) {
+    return [MagickImageCollection.use((frames) => {
+      frames.read(bytes, new MagickReadSettings({ format: fmt(from, READ_AS) }));
+      if (ANIMATED.has(from)) frames.coalesce();
       frames.forEach((f) => prepare(f, to, o));
       return frames.write(fmt(to, WRITE_AS), (d) => d.slice());
+    })];
+  }
+  if (from === 'tiff' || from === 'ico') {
+    return MagickImageCollection.use((frames) => {
+      frames.read(bytes, new MagickReadSettings({ format: fmt(from, READ_AS) }));
+      // An icon holds the same picture at several sizes: use the largest.
+      const pick = from === 'ico' ? [frames.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a))] : [...frames];
+      return pick.map((img) => {
+        prepare(img, to, o);
+        return img.write(fmt(to, WRITE_AS), (d) => d.slice());
+      });
     });
   }
-  return ImageMagick.read(bytes, fmt(from, READ_AS), (img) => {
+  return [ImageMagick.read(bytes, fmt(from, READ_AS), (img) => {
     prepare(img, to, o);
     return img.write(fmt(to, WRITE_AS), (d) => d.slice());
-  });
+  })];
 }
 
 export async function run(job: Job, progress: Progress): Promise<OutputFile[]> {
@@ -61,14 +73,16 @@ export async function run(job: Job, progress: Progress): Promise<OutputFile[]> {
   const { from, to, files, options } = job;
   const out: OutputFile[] = [];
   for (const [i, f] of files.entries()) {
-    let bytes: Uint8Array;
+    let pages: Uint8Array[];
     try {
-      bytes = convertOne(new Uint8Array(f.bytes), from, to, options);
+      pages = convertOne(new Uint8Array(f.bytes), from, to, options);
     } catch (e) {
       if (/memory|alloc/i.test(String((e as Error)?.message))) throw e;
       throw new ConvertError('corrupt', `${f.name} couldn't be read as ${FORMATS[from]?.label ?? from}. It may be damaged, or use a variant Cocoon can't open yet.`);
     }
-    out.push({ name: `${f.name.replace(/\.[^.]+$/, '') || 'image'}.${to}`, mime: FORMATS[to]?.mime ?? 'application/octet-stream', bytes: bytes.buffer as ArrayBuffer });
+    const base = f.name.replace(/\.[^.]+$/, '') || 'image';
+    for (const [n, bytes] of pages.entries())
+      out.push({ name: pages.length > 1 ? `${base}-page-${n + 1}.${to}` : `${base}.${to}`, mime: FORMATS[to]?.mime ?? 'application/octet-stream', bytes: bytes.buffer as ArrayBuffer });
     progress((i + 1) / files.length, files.length > 1 ? `Image ${i + 1} of ${files.length}` : undefined);
   }
   return out;

@@ -36,7 +36,11 @@ export const initialState: State = { stage: 'empty', groups: [], progress: {}, r
 
 const mapGroup = (s: State, from: string, fn: (g: Group) => Group): Group[] => s.groups.map((g) => (g.from === from ? fn(g) : g));
 
+/** Events that change what's being converted: ignored mid-run, so a drop or paste can't start a second run. */
+const EDITS = new Set<Event['type']>(['add', 'remove', 'move', 'setTarget', 'setOption', 'start']);
+
 export function reducer(state: State, e: Event): State {
+  if (state.stage === 'running' && EDITS.has(e.type)) return state;
   switch (e.type) {
     case 'add': {
       const base = state.stage === 'done' ? initialState : state;

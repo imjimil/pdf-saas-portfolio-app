@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reducer, initialState, type State } from './state';
+import { reducer, initialState, type State, type Event } from './state';
 
 const f = (name: string) => new File(['x'], name);
 const add = (s: State, ...items: [string, string | null][]) => reducer(s, { type: 'add', files: items.map(([n, format]) => ({ file: f(n), format })) });
@@ -61,5 +61,24 @@ describe('converter state', () => {
     s = reducer(s, { type: 'finish', results: [{ name: 'a.json', bytes: new ArrayBuffer(1), mime: '' }] });
     s = reducer(s, { type: 'reset' });
     expect(s).toEqual(initialState);
+  });
+});
+
+describe('while converting', () => {
+  it('ignores changes to the batch until the run ends (drop, paste, picker, options, a second start)', () => {
+    const f = (name: string) => new File(['x'], name);
+    let s = reducer(initialState, { type: 'add', files: [{ file: f('a.csv'), format: 'csv' }] });
+    s = reducer(s, { type: 'setTarget', from: 'csv', target: 'json' });
+    s = reducer(s, { type: 'start' });
+    const running = s;
+    for (const e of [
+      { type: 'add', files: [{ file: f('b.png'), format: 'png' }] },
+      { type: 'remove', from: 'csv', index: 0 },
+      { type: 'move', from: 'csv', index: 0, by: 1 },
+      { type: 'setTarget', from: 'csv', target: 'xlsx' },
+      { type: 'setOption', from: 'csv', key: 'pretty', value: false },
+      { type: 'start' },
+    ] as Event[]) expect(reducer(running, e), e.type).toBe(running);
+    expect(reducer(running, { type: 'finish', results: [] }).stage).toBe('done');
   });
 });

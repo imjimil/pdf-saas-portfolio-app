@@ -25,10 +25,13 @@ export async function convertPair(
   if (!first || !second) throw new ConvertError('unsupported');
   const open = options.password ? { password: options.password } : {}; // the input's password opens the first leg
   const mid = await runJob(first.engine, { kind: 'convert', from, to: pair.via, files, options: open }, (v, l) => onProgress(v / 2, l), signal);
-  return runJob(
+  const out = await runJob(
     second.engine,
     { kind: 'convert', from: pair.via, to: pair.to, files: mid.map(({ name, bytes }) => ({ name, bytes })), options },
     (v, l) => onProgress(0.5 + v / 2, l),
     signal,
   );
+  // One file in, one out (e.g. a 3-page TIFF → its pages → one PDF): name it after the input, not the middle step.
+  if (files.length === 1 && out.length === 1) out[0] = { ...out[0], name: `${files[0].name.replace(/\.[^.]+$/, '') || 'file'}.${pair.to}` };
+  return out;
 }
