@@ -22,6 +22,7 @@ import { engineDownloadMB, isEngineCached } from '../convert/assets';
 import { initialState, reducer, type Group } from './state';
 import { dedupe } from './naming';
 import { zipAll } from './zip';
+import { takeSharedFiles } from '../convert/shared';
 
 const toInput = async (f: File): Promise<InputFile> => ({ name: f.name, bytes: await f.arrayBuffer() });
 
@@ -70,6 +71,13 @@ export function Converter({ initialTarget, initialAction }: { initialTarget?: st
     },
     [initialTarget, initialAction],
   );
+
+  // Opened from the share sheet: take the shared files in.
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has('shared')) return;
+    history.replaceState(history.state, '', location.pathname);
+    void takeSharedFiles().then((f) => void (f.length && addFiles(f)));
+  }, [addFiles]);
 
   // Page-wide drop, paste, and ⌘/Ctrl+O.
   useEffect(() => {

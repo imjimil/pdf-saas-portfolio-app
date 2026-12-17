@@ -2,6 +2,7 @@
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { VitePWA } from 'vite-plugin-pwa';
 import vercel from './vercel.json' with { type: 'json' };
 
 // One source of truth: dev and preview send exactly the headers production sends, per path,
@@ -22,8 +23,46 @@ const securityHeaders: Plugin = {
   configurePreviewServer: (s) => void s.middlewares.use(apply),
 };
 
+// Hashed or versioned files never change, so cache-first is safe. Engines stay cached for offline use.
+const engines = { handler: 'CacheFirst' as const, options: { cacheName: 'cocoon-engines', cacheableResponse: { statuses: [200] } } };
+
+const pwa = VitePWA({
+  registerType: 'prompt',
+  includeAssets: ['favicon.svg', 'theme.js', 'engines.json'],
+  manifest: {
+    name: 'Cocoon',
+    short_name: 'Cocoon',
+    description: 'Turn any file into the one you need. It never leaves your device.',
+    theme_color: '#3B1238',
+    background_color: '#F7F6FA',
+    display: 'standalone',
+    scope: '/',
+    start_url: '/',
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+    share_target: { action: '/share', method: 'POST', enctype: 'multipart/form-data', params: { files: [{ name: 'files', accept: ['*/*'] }] } },
+  },
+  workbox: {
+    globPatterns: ['**/*.{js,css,html,woff2,svg,png,json}'],
+    // Office and pandoc parts (tens of MB) live in the engine loader's own cache (src/convert/assets.ts).
+    globIgnores: ['wasm/**', 'pdfjs/**', 'share-target.js'],
+    importScripts: ['/share-target.js'],
+    navigateFallback: '/index.html',
+    navigateFallbackDenylist: [/^\/(wasm|pdfjs|assets)\//, /^\/office-host\.html/],
+    cleanupOutdatedCaches: true,
+    runtimeCaching: [
+      { urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/'), ...engines },
+      { urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/pdfjs/'), ...engines },
+      { urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/wasm\/.+\.js$/.test(url.pathname), ...engines },
+    ],
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), securityHeaders],
+  plugins: [react(), tailwindcss(), securityHeaders, pwa],
   server: { port: 3000, host: true },
   preview: { port: 4173 },
   worker: { format: 'es' },
