@@ -41,11 +41,9 @@ Thumbs.db
 !.env.example
 atlas-credentials.env
 
-# Uploads
-backend/uploads/
-backend/temp/
-
 # Build outputs
-backend/dist/
 frontend/dist/
+
+# Plan execution scratch
+.superpowers/
 

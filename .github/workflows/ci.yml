@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      # Unit tests read the downloaded RAW samples too, so fetch them first.
+      - name: Cache downloaded camera RAW fixtures
+        uses: actions/cache@v4
+        with:
+          path: |
+            frontend/tests/fixtures/sample.*
+            !frontend/tests/fixtures/sample.ppt
+          key: fixtures-${{ hashFiles('frontend/scripts/make-fixtures.mjs') }}
+      - run: npm run fixtures
+      - run: npx vitest run
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test --project=chromium-desktop --project=webkit-iphone --project=webkit-ipad
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: frontend/test-results
+          retention-days: 7
+
+  office:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Cache the chunked LibreOffice and pandoc engine files
+        uses: actions/cache@v4
+        with:
+          path: |
+            frontend/public/wasm
+            frontend/public/engines.json
+          key: engines-${{ hashFiles('frontend/package-lock.json', 'frontend/scripts/copy-assets.mjs', 'frontend/scripts/office-worker.js') }}
+      - run: npx playwright install --with-deps chromium webkit
+      # One worker: --no-deps drops the projects' ordering, and LibreOffice instances starting together stall each other.
+      - run: npx playwright test --project=office-chromium --project=office-iphone --no-deps --workers=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-office-results
+          path: frontend/test-results
+          retention-days: 7

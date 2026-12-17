@@ -1,0 +1,6 @@
+- region: North
+  sales: 120
+  growth: 0.12
+- region: South
+  sales: 80
+  growth: -0.03

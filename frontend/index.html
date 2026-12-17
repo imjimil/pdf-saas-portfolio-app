@@ -1,55 +1,16 @@
 <!doctype html>
-<html lang="en" class="scroll-smooth">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-
-    <title>Mypdftools — Every PDF tool you need, in one place</title>
-    <meta
-      name="description"
-      content="Convert, compress, merge, split, protect and OCR your PDFs. Fast, private and free — your files are deleted the moment you download them."
-    />
-
-    <!-- Matches the nav so iOS Safari tints its chrome to the app -->
-    <meta name="theme-color" content="#faf8f5" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f1113" media="(prefers-color-scheme: dark)" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#F7F6FA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#170D17" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
-
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Mypdftools — Every PDF tool you need" />
-    <meta
-      property="og:description"
-      content="Convert, compress, merge, split, protect and OCR your PDFs. Private by default."
-    />
-
-    <!--
-      Headings only. Body copy uses the platform UI font, which is SF Pro on
-      iPhone and Mac, so the interface matches the OS and there is one less
-      webfont to download before the page is readable.
-    -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap"
-      rel="stylesheet"
-    />
-
-    <script>
-      // Applied before first paint so a dark-mode reload never flashes white.
-      (function () {
-        try {
-          var stored = localStorage.getItem('theme');
-          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (stored === 'dark' || (!stored && prefersDark)) {
-            document.documentElement.classList.add('dark');
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <meta property="og:title" content="Cocoon — Turn any file into the one you need" />
+    <meta property="og:description" content="Private, in-browser file conversion. Nothing is uploaded." />
+    <!-- Runs before first paint so a dark-mode reload never flashes light. External: CSP allows no inline scripts. -->
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>
